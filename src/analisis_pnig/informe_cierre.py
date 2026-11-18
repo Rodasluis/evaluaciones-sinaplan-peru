@@ -506,8 +506,8 @@ def _listas(C):
              "línea de base, desagregación y fuente financiada;",
              "resolver las duplicidades con otras políticas nacionales y explicitar el alineamiento con la PGG "
              "2026–2031;",
-             "definir, antes de aprobar la nueva política, el destino de los protocolos en trámite y de los "
-             "servicios no implementados;",
+             "definir, antes de aprobar la nueva política, el destino de los protocolos que quedaron en trámite y de "
+             "los servicios que no se implementaron;",
              "conservar la documentación de seguimiento de la PNIG para la formulación y el seguimiento de la nueva "
              "política.",)
     return limitaciones, lecciones, temas
@@ -517,8 +517,8 @@ def recomendaciones(C, nombre_serv):
     """Matriz de recomendaciones (CEPLAN, Tabla 4). Plano: equipo evaluador, validada por el usuario (2026-11-06)."""
     impl = "; ".join(f"{c} ({nombre_serv[c]})" for c in C["serv_impl_cod"])
     noimpl = "; ".join(f"{c} ({nombre_serv[c]})" for c in C["serv_noimpl_cod"])
-    noimpl_txt = (f"del servicio no implementado ({noimpl})" if len(C["serv_noimpl_cod"]) == 1 else
-                  f"de los servicios no implementados ({noimpl})")
+    noimpl_txt = (f"del servicio de la PNIG que no se implementó ({noimpl})" if len(C["serv_noimpl_cod"]) == 1 else
+                  f"de los servicios de la PNIG que no se implementaron ({noimpl})")
     return [
         ["Diseño: temas vigentes", "Retomar en el diagnóstico de la nueva política las brechas que persisten: la "
          "carga de trabajo no remunerado (la única que se amplió, en una comparación indicativa), la menor "
@@ -540,8 +540,9 @@ def recomendaciones(C, nombre_serv):
         ["Diseño: priorización", "Acotar el problema público y los servicios de la nueva política a lo que es posible "
          "lograr en su horizonte y con los recursos disponibles, sin incluir servicios cuyo alcance no basta para el "
          "objetivo que atienden.", "DGIGND, con la OGPPM", "Antes de la aprobación de la nueva política", "D2, D3"],
-        ["Diseño: articulación horizontal", "Ordenar los servicios que la PNIG compartía con otras políticas "
-         "nacionales con el mismo proveedor, como los Centros Emergencia Mujer o los lactarios: comprobar si hay "
+        ["Diseño: articulación horizontal", "Al incorporar en la nueva política los servicios que la PNIG compartía "
+         "con otras políticas nacionales con el mismo proveedor, como los Centros Emergencia Mujer o los lactarios, "
+         "comprobar si hay "
          "duplicidad de población, prestaciones y recursos, y definir reglas de registro y de conteo que eviten el doble "
          "conteo sin perder la contribución de cada política, en coordinación con el CEPLAN y los rectores de esas "
          "políticas.", "DGIGND, con la OGPPM",
@@ -557,17 +558,17 @@ def recomendaciones(C, nombre_serv):
          "DGIGND, OGPPM y OGMEPGD", "Antes de la aprobación de la nueva política y en cada modificación de fichas", "D5, I2"],
         # ronda 36 (pedido del usuario): los servicios implementados van en una nota al pie, no en la celda
         ["Implementación: componentes a preservar", [
-            ("Preservar en la nueva política, con sus protocolos y previa verificación de su necesidad y su "
-             "desempeño, los servicios implementados",
+            ("Incorporar en la nueva política, con sus protocolos y previa verificación de su necesidad y su "
+             "desempeño, los servicios de la PNIG que se implementaron",
              {"pie": f"Servicios implementados al cierre ({len(C['serv_impl_cod'])}): {impl}."}),
             ". Según la OGAJ, sus contenidos compatibles con la Ley N.° 32535 siguen ejecutándose con sustento directo "
             "en ella (MIMP, 2026e). Incorporar lo principal de cada protocolo en la ficha de servicio, para que el "
             "servicio no cambie con cada "
             "gestión, y ajustar los que el nuevo marco conceptual obliga a redefinir, como los vinculados a la educación "
             "sexual y a la salud integral."], "DGIGND", "Antes de la aprobación de la nueva política", "I1, D7"],
-        ["Implementación: transición", f"Definir, antes de aprobar la nueva política, el destino de los protocolos en "
-         f"trámite y {noimpl_txt}, teniendo en cuenta que los protocolos aprobados conservan su vigencia y se leen "
-         f"conforme a la Ley N.° 32535 (MIMP, 2026e), y comunicarlo a las entidades responsables.", "DGIGND",
+        ["Implementación: transición", f"Definir, antes de aprobar la nueva política, el destino de los protocolos que "
+         f"quedaron en trámite al perder vigencia la PNIG y {noimpl_txt}, teniendo en cuenta que los protocolos aprobados conservan su vigencia y se leen "
+         f"conforme a la Ley N.° 32535 (MIMP, 2026e), y comunicarlo a las entidades que tenían esos servicios a su cargo.", "DGIGND",
          "Antes de la aprobación de la nueva política", "I1, I5"],
         ["Implementación: transición normativa", "Usar la matriz de incompatibilidades de la DPIGND como insumo del "
          "diseño de la nueva política y de la continuidad de los servicios; informar al CEPLAN el criterio de la OGAJ "
@@ -578,7 +579,8 @@ def recomendaciones(C, nombre_serv):
          "Informe al CEPLAN y comunicación a las entidades: de inmediato; Ley N.° 31772: hasta el 31 de diciembre de "
          "2026; matriz: antes de la aprobación de la nueva política", "D7, I5"],
         ["Implementación: asignación de recursos", "Identificar en la estructura presupuestal (meta, actividad o "
-         "producto) el gasto de cada servicio y de la conducción, de modo que su asignación pueda verificarse con datos "
+         "producto) el gasto de cada servicio de la nueva política y de su conducción, de modo que su asignación pueda "
+         "verificarse con datos "
          "públicos, y dimensionar el equipo de la conducción a la asistencia técnica y al seguimiento que exige la "
          "nueva política.", "OGPPM, con la DGIGND y las entidades responsables", "Programación multianual siguiente",
          "I1, I3"],
@@ -592,8 +594,9 @@ def recomendaciones(C, nombre_serv):
          "acompañamiento continuo, y orientar a las entidades sobre la continuidad o la adecuación de sus mecanismos "
          "para la igualdad y de sus Oficiales para la Igualdad, que desde el 25 de diciembre de 2025 no tienen mandato "
          "reglamentario (MIMP, 2026e).", "DGIGND", "Antes del 25 de diciembre de 2026 (plazo de adecuación)", "I5"],
-        ["Seguimiento y evaluación: compromisos", "Elaborar con las entidades responsables la matriz de compromisos "
-         "de esta evaluación (Tabla 6 de la Guía de seguimiento y evaluación) y registrar su cumplimiento; trasladar a "
+        ["Seguimiento y evaluación: compromisos", "Elaborar con las entidades que prestaban los servicios de la PNIG "
+         "la matriz de compromisos de esta evaluación (Tabla 6 de la Guía de seguimiento y evaluación), orientada a la "
+         "nueva política y a la transición, y registrar su cumplimiento; trasladar a "
          "la formulación de la nueva política las recomendaciones de diseño pendientes de las evaluaciones anteriores "
          "(protocolos con estándares de calidad e indicadores con línea de base).",
          "OGMEPGD, con la DGIGND", "Dentro de los 30 días de aprobado el informe de evaluación", "I4"],
@@ -810,7 +813,7 @@ def construir(paginas=None):
         f"confianza sólida. El desempeño de la PNIG en 2019–2025 fue parcial: su diseño fue en general coherente y "
         f"respaldado por evidencia, pero su sistema de medición no permitió valorar el cumplimiento de la mayoría de "
         f"los objetivos, la implementación de los servicios quedó incompleta y las brechas que la motivaron persisten. "
-        f"Como la Ley N.° 32535 dispuso su sustitución, las recomendaciones se dirigen a la nueva política: "
+        f"Como la PNIG perdió vigencia por derogación tácita y la Ley N.° 32535 dispuso su sustitución, las recomendaciones se dirigen a la nueva política: "
         f"{TEMAS[0].rstrip(';')}; {TEMAS[1].rstrip(';')}; {TEMAS[2].rstrip(';')}; {TEMAS[3].rstrip(';')}, y "
         f"{TEMAS[4].rstrip('.')}.")
 
@@ -888,8 +891,10 @@ def construir(paginas=None):
 
     # ------------------------------------------------------------------ 7. recomendaciones
     d.h1("7. Recomendaciones")
-    d.p("Por tratarse del cierre de una política que será sustituida, las recomendaciones se dirigen a la formulación "
-        "de la nueva política y a la transición. Siguen el formato de la Tabla 4 de la Guía de seguimiento y "
+    d.p("Por tratarse de una política derogada tácitamente desde el 25 de diciembre de 2025, por incompatibilidad de "
+        "su objeto con la Ley N.° 32535 (MIMP, 2026e), las recomendaciones no se dirigen a la PNIG, sino a la "
+        "formulación de la Política Nacional de Igualdad de Oportunidades entre Mujeres y Hombres, que esa ley "
+        "dispuso en su reemplazo, y a la transición. Siguen el formato de la Tabla 4 de la Guía de seguimiento y "
         "evaluación y los aspectos de mejora de su Tabla 5 (CEPLAN, 2024a).")
     RR = recomendaciones(C, nombre_serv)
     d.p("La matriz siguiente presenta cada recomendación con el aspecto de mejora al que responde, la unidad de "
@@ -904,14 +909,16 @@ def construir(paginas=None):
                  "13 de noviembre de 2026.", nombrar=False)
     asp = pd.Series([r[0].split(":")[0] for r in RR]).value_counts()
     resp = pd.Series([r[2] for r in RR])
-    d.p(f"La matriz se concentra en el momento en que todavía se puede corregir el rumbo: "
+    d.p(f"La matriz se concentra en la formulación de la nueva política, el momento en que todavía puede orientarse su "
+        f"diseño: "
         f"{int(asp.get('Diseño', 0))} de las {len(RR)} recomendaciones son de diseño y deben aplicarse durante la "
         f"formulación de la nueva política, {int(asp.get('Implementación', 0))} son de implementación y "
         f"{int(asp.get('Seguimiento y evaluación', 0))} de seguimiento y evaluación. La DGIGND, como órgano que condujo "
         f"la Política, participa en {int(resp.str.contains('DGIGND').sum())} de ellas, sola o con la OGPPM y la "
         f"OGMEPGD. Varias tienen un plazo anterior a la aprobación de la nueva política, porque se refieren a "
-        f"decisiones que no pueden esperar: el destino de los protocolos en trámite y de los servicios no "
-        f"implementados, la representación en la CONAIG y la conservación de la documentación de seguimiento.")
+        f"decisiones que no pueden esperar: el destino de los protocolos que quedaron en trámite y de los servicios que "
+        f"no se implementaron, el mecanismo que asuma las funciones de la CONAIG y la conservación de la "
+        f"documentación de seguimiento.")
 
     # ------------------------------------------------------------------ referencias y anexos
     d.h1("Referencias")

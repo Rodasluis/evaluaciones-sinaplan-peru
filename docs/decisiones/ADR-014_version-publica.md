@@ -87,3 +87,6 @@
   58 pruebas en verde desde un entorno nuevo). Agrega los agentes por etapa, `/evaluar`, las preguntas iniciales de
   `/nueva-evaluacion`, los instrumentos genéricos y `docs/agentes.md`. Push confirmado por el usuario; la prueba
   automática de GitHub pasó.
+- **2026-11-18, piloto en tiempo pasado (ADR-018):** commit `1da29cb`, armado desde `5590fca` (417 archivos, auditoría
+  sin problemas, 58 pruebas en verde desde un entorno nuevo). Push confirmado por el usuario; la prueba automática de
+  GitHub pasó. No incluye el cambio de denominación del informe, que solo se aplicó a los archivos para enviar.

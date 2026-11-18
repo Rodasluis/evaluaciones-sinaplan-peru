@@ -65,3 +65,45 @@
 - **SHA-256 de lo que quedó en `Para enviar`:**
   - Word: `7bf1c6abba85850b539bad927a69bb321760ff89f160646d83b703f5866d26b5`;
   - presentación: `272fe09f924d92d0424185103210187d82f4076eba38c95f228cbca9f262b16a`.
+
+## Adenda (ronda 42, 2026-11-18): recomendaciones para una política derogada
+- **Observación del usuario:** el capítulo 7 empezaba con «Por tratarse del cierre de una política que será sustituida», y
+  algunas recomendaciones estaban redactadas como si la PNIG siguiera vigente.
+- **Criterio** (equipo evaluador): las recomendaciones siguen en presente (punto 1), pero se dirigen a la nueva política y
+  a la transición. Lo que se refiere a la PNIG va en pasado: sus servicios, los protocolos que quedaron en trámite y las
+  entidades que prestaban los servicios.
+- **Informe** (`informe_cierre.py`, regenerado y terminado con Word):
+  - introducción del capítulo 7: la PNIG fue derogada tácitamente desde el 25 de diciembre de 2025, por incompatibilidad
+    de su objeto con la Ley N.° 32535 (MIMP, 2026e). Por eso las recomendaciones no se dirigen a ella, sino a la
+    formulación de la Política Nacional de Igualdad de Oportunidades entre Mujeres y Hombres y a la transición;
+  - cierre del capítulo 7 y tema de transición del resumen y del capítulo 6: «los protocolos que quedaron en trámite»,
+    «los servicios que no se implementaron» y «el mecanismo que asuma las funciones de la CONAIG»;
+  - recomendaciones 6, 9, 10, 12 y 15:
+    - los servicios de la PNIG se incorporan a la nueva política;
+    - el gasto que se identifica es el de los servicios de la nueva política;
+    - la matriz de compromisos se elabora con las entidades que prestaban los servicios y se orienta a la nueva
+      política y a la transición.
+- **Sin cambio:**
+  - «componentes a preservar»: según la OGAJ, los contenidos compatibles con la ley siguen ejecutándose;
+  - «temas vigentes»: las brechas persisten;
+  - la pregunta D1, que sigue en presente.
+- **Presentaciones e infografía:**
+  - resumida: textos breves en `presentacion_resumida.py`, regenerada;
+  - completa: cinco frases de la lámina 16, editadas sobre el archivo. Como sumaban una línea, las tres tarjetas se
+    alargaron 0,35 in y la nota bajó lo mismo;
+  - infografía: «La nueva política debe reemplazar a la PNIG» pasa a «La Ley N.° 32535 dispuso una nueva política en
+    reemplazo de la PNIG; las funciones de la CONAIG, cuyo objeto se agotó, requieren un nuevo mecanismo de
+    articulación»;
+  - presentación de 11 láminas de `Para enviar`: cinco frases de la lámina 10 y una de las notas de la 9.
+- **Word de `Para enviar`:**
+  - se rearmó desde el informe del repositorio, con la denominación que el usuario fijó para esos archivos;
+  - Word actualizó los índices (214 páginas);
+  - el diff de texto con la versión anterior muestra solo los cambios de esta adenda;
+  - las versiones anteriores están en `informe_borradores_anteriores\2026-11-18_antes-recomendaciones-derogada\`.
+- **Verificación:**
+  - pruebas: 58 en verde; la referencia del piloto se recapturó solo por el texto del informe;
+  - anexo técnico rearmado: 208 archivos, 0 problemas;
+  - las presentaciones pasan la validación, sin `effectLst` duplicados, y se revisaron renderizadas.
+- **SHA-256 de lo que quedó en `Para enviar`:**
+  - Word: `398ef36a4100a86d5f17dcddbc92aa78d12ea3f43b7d473ab441c158a387643d`;
+  - presentación: `85cac02d272ee00b1c9ca146a855ac869ea4cf386a452175b7422702bd777191`.

@@ -291,7 +291,8 @@ observado, solo la meta de embarazo adolescente se alcanzaría al 2030.</p></div
         "ley; los de educación sexual integral se rediseñan.",
         "Los protocolos aprobados conservan su vigencia; los mecanismos y los Oficiales para la Igualdad quedan sin "
         "mandato reglamentario.",
-        "La nueva política debe reemplazar a la PNIG; la CONAIG requiere un mecanismo de articulación que la sustituya.",
+        "La Ley N.° 32535 dispuso una nueva política en reemplazo de la PNIG; las funciones de la CONAIG, cuyo objeto "
+        "se agotó, requieren un nuevo mecanismo de articulación.",
     ], "#d03b3b")}</div>
 </div>
 {h2(f"Recomendaciones ({len(recs)})", VIOLET)}
