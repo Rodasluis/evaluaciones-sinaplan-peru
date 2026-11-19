@@ -48,7 +48,6 @@ EXPLICA = {
     "articulación horizontal": "ordenar los servicios que la PNIG compartía con otras políticas",
     "alineamiento": "explicitar el vínculo con la PGG 2026–2031 y el PESEM",
     "indicadores": "fichas con línea de base y desagregación",
-    "compromisos": "matriz de compromisos con las entidades, para la nueva política",
     "gestión del conocimiento": "conservar la documentación de la PNIG",
     "componentes a preservar": "incorporar en la nueva política los servicios que se implementaron",
     "transición": "definir el destino de los protocolos que quedaron en trámite y de los servicios no implementados",

@@ -594,12 +594,6 @@ def recomendaciones(C, nombre_serv):
          "acompañamiento continuo, y orientar a las entidades sobre la continuidad o la adecuación de sus mecanismos "
          "para la igualdad y de sus Oficiales para la Igualdad, que desde el 25 de diciembre de 2025 no tienen mandato "
          "reglamentario (MIMP, 2026e).", "DGIGND", "Antes del 25 de diciembre de 2026 (plazo de adecuación)", "I5"],
-        ["Seguimiento y evaluación: compromisos", "Elaborar con las entidades que prestaban los servicios de la PNIG "
-         "la matriz de compromisos de esta evaluación (Tabla 6 de la Guía de seguimiento y evaluación), orientada a la "
-         "nueva política y a la transición, y registrar su cumplimiento; trasladar a "
-         "la formulación de la nueva política las recomendaciones de diseño pendientes de las evaluaciones anteriores "
-         "(protocolos con estándares de calidad e indicadores con línea de base).",
-         "OGMEPGD, con la DGIGND", "Dentro de los 30 días de aprobado el informe de evaluación", "I4"],
         ["Seguimiento y evaluación: gestión del conocimiento", "Conservar la documentación de la PNIG (series 2019–2025, "
          "formularios, actas de validación, base de evidencia y matrices de esta evaluación) en un archivo accesible "
          "para la formulación y el seguimiento de la nueva política.", "OGMEPGD",
@@ -1699,9 +1693,7 @@ def seccion_4(d, C, H, V, P, FI, g, por_op, anios, n, cs, dev):
         f"una actualización que no llegó a hacerse.")
     d.p("Para completar o trasladar lo pendiente (p3.6), la nueva política debería aprobar desde su inicio el protocolo "
         "de cada servicio con estándares de calidad e indicadores con línea de base, asegurar las fuentes de "
-        "información de sus indicadores, sustentar su modelo conceptual en una revisión de evidencia documentada y "
-        "acompañar las recomendaciones de esta evaluación con una matriz de compromisos cuyo cumplimiento se registre "
-        "(Tabla 6 de CEPLAN, 2024a).")
+        "información de sus indicadores y sustentar su modelo conceptual en una revisión de evidencia documentada.")
     cierra(d, "I4", H, V)
     cierra(d, "I5", H, V)
 
