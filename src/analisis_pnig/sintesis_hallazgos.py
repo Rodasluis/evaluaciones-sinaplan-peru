@@ -1124,7 +1124,7 @@ def hallazgos(C):
         f"{queda_sin_valor(C)}. Con los datos de 2024, {C['op_alto_2024']} indicadores quedaron en "
         f"nivel alto, {C['op_medio_2024']} en medio, {C['op_bajo_2024']} en bajo y {C['op_sinvalor_2024']} sin valor. "
         f"Las metas de la ficha llegaban a 2025; la trayectoria hasta el horizonte de 2030 no se proyectó en las fichas oficiales, aunque esta "
-        f"evaluación presenta escenarios referenciales (numeral 5.5).",
+        f"evaluación presenta escenarios referenciales (numeral 5.4).",
         [_ev("Cuantitativa", "REV_IND", "Semaforización anual de los indicadores de OP.",
              C.origen["resumen_semaforo"], "Reportes de seguimiento (RS)"),
          _ev("Cuantitativa", "REV_IND", "Contraste de valores y metas con el consolidado de la OMEP y el formulario.",

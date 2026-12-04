@@ -1431,7 +1431,7 @@ def seccion_1(d, C, P, FI, sfd):
         f"compara con un indicador que medía entidades públicas; los de congresistas y alcaldesas (SFD4) y el de "
         f"ingresos (SFD5), con índices de empoderamiento que no los medían por separado, y el del Sistema Nacional de "
         f"Cuidado (SFD6) no tenía indicador. Esto limitó la posibilidad de valorar la situación futura con el "
-        f"seguimiento de la Política, como se verá en el numeral 5.5.")
+        f"seguimiento de la Política, como se verá en el numeral 5.4.")
 
     d.h2("1.4 Objetivos prioritarios, lineamientos y servicios")
     d.p(f"La Política se organizó en seis objetivos prioritarios (OP), {C['lin_total']} lineamientos y {n} servicios a "
@@ -1558,7 +1558,7 @@ def seccion_1(d, C, P, FI, sfd):
 def seccion_3(d, C, H, V, P, F, FI, nombre_serv):
     d.h1("3. Análisis del diseño")
     d.p("Esta sección responde las preguntas de diseño D1 y D3 a D6. Cada numeral abre con la pregunta y cierra con su "
-        "respuesta; la pregunta D2, sobre la situación futura deseada, se responde en el numeral 5.5, junto con los "
+        "respuesta; la pregunta D2, sobre la situación futura deseada, se responde en el numeral 5.4, junto con los "
         "resultados.")
     d.h2("3.1 Problema público (D1)")
     abre(d, "D1")
@@ -1987,7 +1987,7 @@ def seccion_4(d, C, H, V, P, FI, g, por_op, anios, n, cs, dev):
 
     d.h2("4.6 Capacidades y condiciones de sostenibilidad")
     abre(d, "I5")
-    for i in ("I5-H1", "I5-H3"):
+    for i in ("I5-H1", "I5-H3", "I5-H4"):   # el efecto no previsto va con la I5 (adenda 2 de ADR-022)
         hallazgo(d, H, i)
 
     d.h2("4.7 Seguimiento de las recomendaciones de evaluaciones anteriores")
@@ -2144,10 +2144,7 @@ def seccion_5(d, C, H, V, P, F, FI, est25, sfd, anios):
     cumplimiento_sector_53(d, C, H, FI)
     cierra(d, "I2", H, V)
 
-    d.h2("5.4 Otros resultados")
-    hallazgo(d, H, "I5-H4")
-
-    d.h2("5.5 Perspectivas para la situación futura deseada (D2)")
+    d.h2("5.4 Perspectivas para la situación futura deseada (D2)")
     abre(d, "D2")
     hallazgo(d, H, "D2-H1")
     fv = lambda x: fmt_num(x, 1) if pd.notna(x) else "s. d."
@@ -2211,12 +2208,13 @@ def seccion_5(d, C, H, V, P, F, FI, est25, sfd, anios):
         hallazgo(d, H, i)
     cierra(d, "D2", H, V)
 
-    d.h2("5.6 Factores que influyeron en los resultados")
+    d.h2("5.5 Factores que influyeron en los resultados")
     d.p("Los factores que las entidades asociaron a los resultados se tratan con los de implementación en el numeral 4.5. "
-        "En la medición, el principal factor es la disponibilidad de las fuentes: varias encuestas nacionales no se "
+        "El efecto no previsto que se identificó, en el servicio 4.3.5, se presenta con la pregunta I5 en el numeral 4.6 "
+        "(hallazgo I5-H4). En la medición, el principal factor es la disponibilidad de las fuentes: varias encuestas nacionales no se "
         "publicaron o no se aplicaron en los años previstos, y algunas entidades calcularon sus indicadores con "
         "fuentes distintas de las que fija la ficha (hallazgo D5-H3).")
-    d.h2("5.7 Elementos críticos al cierre")
+    d.h2("5.6 Elementos críticos al cierre")
     criticos = []
     for _, r in C["op_tabla"].iterrows():
         s25 = str(r["Semáforo 2025"])

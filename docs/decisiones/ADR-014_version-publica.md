@@ -94,3 +94,6 @@
   commit `54157d2`, armado desde `65afb40` (427 archivos, 48,7 MB, auditoría sin problemas). El push confirmado por el
   usuario subió también los commits locales `b2fff4e` (adenda ADR-018) y `a1f9fd5` (ADR-019), que no se habían
   subido. La prueba automática de GitHub pasó.
+- **2026-12-04, numerales 5.6 y 5.7 (adenda ADR-022):** commit `80cb11e`, armado desde `ce3c177`. Corrige el numeral
+  5.5 repetido del informe; incluye el registro de la actualización anterior. Push confirmado por el usuario; la prueba
+  automática de GitHub pasó.

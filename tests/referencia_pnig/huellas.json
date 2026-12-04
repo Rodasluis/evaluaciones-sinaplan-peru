@@ -57,9 +57,9 @@
   "evaluaciones/pnig_2026/05_entrevistas/ENTREV_deducciones.csv": "5185f09fb1fb4635b837bd794335e27fc71d422ba781e5e2a593fdb8345d3ad1",
   "evaluaciones/pnig_2026/05_entrevistas/ENTREV_preguntas.csv": "b2dfc34760917615c83ac6ab404ac9c838061cb317c70452251bf8012dd70ad2",
   "evaluaciones/pnig_2026/06_informe/correspondencia_libros.csv": "eb52977904d8ab3f5b0c577a82c1280bbacaa821a55d624b5b5f26ac570ae5a3",
-  "evaluaciones/pnig_2026/06_informe/indice_figuras.csv": "f0fb938a216ebdbcde286647ff353c09f867a861734188c02b4749cdfbaecf51",
+  "evaluaciones/pnig_2026/06_informe/indice_figuras.csv": "df0557c6d633b7c020db54b4bbfe7f8cdc9a60e0b346127af670c73ac2738815",
   "evaluaciones/pnig_2026/06_informe/rastro_hallazgos.csv": "36a37dec4ef3d34025e4576a9dd6d947b44af994a5b604fb6ee9f80f7397e90d",
-  "evaluaciones/pnig_2026/06_informe/rastro_tablas_figuras.csv": "8a99d9660e9cd216f8b9453d352a19f8b4feac05a31f96d95ab88d1321b5175d"
+  "evaluaciones/pnig_2026/06_informe/rastro_tablas_figuras.csv": "1c18324484b934c89cbf76e9fe388da51f2540075de8755a62b3a907db10c3c5"
  },
  "figuras": {
   "actores.html": "13114ec57a007a83307b07daa874b3961fb8f1555f38548f95b2b327da487bd3",
@@ -861,7 +861,7 @@
    "Matriz de triangulación": [
     40,
     17,
-    "c5071adffb4d3c297fe6658e7736f19a07b906430bd59d6e5e9a768809bacee9"
+    "fbf1327d4c01fd906cdbe50f9046e5d6216d78c4e95d1e19b9593fda6e27a1b0"
    ],
    "Pendientes": [
     1,
