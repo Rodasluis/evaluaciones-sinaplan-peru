@@ -4,7 +4,7 @@
   "evaluaciones/pnig_2026/04_analisis/REP_ENT_codificacion.csv": "6b1886024bc6970f6571063979b7d26516d25a6d7f01fde7e97ef873d7339f29",
   "evaluaciones/pnig_2026/04_analisis/REP_ENT_doble_codificacion_resultado.csv": "a96798eac8a22375b42c566cff8ac6f1e30e50a3a5300206569fd32eb0d1f7e5",
   "evaluaciones/pnig_2026/04_analisis/REP_ENT_segunda_codificacion.csv": "9e3242b7f12ef9addf89e072006ee56a46dcc7f3446d60600bb9887c3681c1df",
-  "evaluaciones/pnig_2026/04_analisis/REV_EVI_plausibilidad_por_servicio.csv": "dba1a44370002753ed7a7fae36070b35cc9bfe12120701839526e638c1f0bd81",
+  "evaluaciones/pnig_2026/04_analisis/REV_EVI_plausibilidad_por_servicio.csv": "d4645aea71c3e71f1993126b611db31637a08b0e82dd80b182cbbff2b9607979",
   "evaluaciones/pnig_2026/04_analisis/d1_brechas/autoridades_2026_onpe.csv": "e70b2ff7755cc9af2762f2f9bfe829e1ca52418eeba06b51631576c118db9e92",
   "evaluaciones/pnig_2026/04_analisis/d1_brechas/brechas_ena.csv": "932cef09cc400debdb9acbe5c3f7e2a1eeb453767dc062df42bc79cd1df6d9ed",
   "evaluaciones/pnig_2026/04_analisis/d1_brechas/brechas_ena_departamental.csv": "a2f2d7fab68a44c8ec7e24380f7eaeacb46646cac8b74e6c56ac3749806a045c",
@@ -46,50 +46,51 @@
   "evaluaciones/pnig_2026/04_analisis/rev_evi_insumos/cribado.csv": "3040393d3300b1e330bf407bd2093ea5c33007392bd013902c2be84c82438bd8",
   "evaluaciones/pnig_2026/04_analisis/rev_evi_insumos/descriptores.csv": "d0afb86c42e0fde48a6c0549910102913b3c05bc7450b2ce38cedd0688c4f172",
   "evaluaciones/pnig_2026/04_analisis/rev_evi_insumos/estrategias_academicas.csv": "57381029b3ab145cf2d5ec619fba8d53b075c76a0f91fe84ba60bb18cd3a10b4",
-  "evaluaciones/pnig_2026/04_analisis/rev_evi_insumos/evidencia.csv": "ab054dcd6cef540acf9679aef92b33046427e90a4ddc2be9ce2d6534d890d59a",
+  "evaluaciones/pnig_2026/04_analisis/rev_evi_insumos/evidencia.csv": "1bb9eb60d80c04d24433f996da615385a27710672a279f36380a75e8651e7780",
   "evaluaciones/pnig_2026/04_analisis/rev_evi_insumos/resultados_academicos.csv": "3a0083f66c692a8da8fe897cc5aafc909e61877ef7e88dfe1291d958f2a01822",
-  "evaluaciones/pnig_2026/04_analisis/rev_evi_insumos/seleccion_academica.csv": "fc382e6d7c1d8f032e54445e0ac6fa5feb06bcbc925c886551dac3f54ce241df",
-  "evaluaciones/pnig_2026/04_analisis/rev_evi_insumos/tipologia.csv": "d062659d37a7ed19b95d835bc5b56d37edf0c4236e195dd49bee8e8e77a8cadc",
+  "evaluaciones/pnig_2026/04_analisis/rev_evi_insumos/seleccion_academica.csv": "abab3926e71845f53385fb8873606d358d2ad97300e96712a408e8d06932a5f1",
+  "evaluaciones/pnig_2026/04_analisis/rev_evi_insumos/tipologia.csv": "0acad5929b3be9672f27509b6536188119662611958a4b6e8101d9bc59091a9e",
   "evaluaciones/pnig_2026/04_analisis/seguimiento_recomendaciones/recomendaciones_previas.csv": "59cfdcb020c2c89d242ff96c27bccbdb8bf6f229670a6c9e3a9fab5570e772e6",
-  "evaluaciones/pnig_2026/04_analisis/seguimiento_recomendaciones/valoracion_recomendaciones.csv": "534bc05bdb57c587c5ea1e82bfd09510a34ba446955f6da8db57cc216568d961",
+  "evaluaciones/pnig_2026/04_analisis/seguimiento_recomendaciones/valoracion_recomendaciones.csv": "b3caeadd6d432afb2c161ce2c0949f68c123ed262fa8e4ec31b4a60cf3fe6599",
   "evaluaciones/pnig_2026/05_entrevistas/ENTREV_aplicacion.csv": "352a4c86183c8d56518c788f47e2ccde138213eb8159254642a481ef4b3feb76",
   "evaluaciones/pnig_2026/05_entrevistas/ENTREV_codificacion.csv": "162d1d0db1db0490a67bec6e59527d3256c91b99f7cdd82a5c4acfc4fbb8cd8e",
   "evaluaciones/pnig_2026/05_entrevistas/ENTREV_deducciones.csv": "5185f09fb1fb4635b837bd794335e27fc71d422ba781e5e2a593fdb8345d3ad1",
   "evaluaciones/pnig_2026/05_entrevistas/ENTREV_preguntas.csv": "b2dfc34760917615c83ac6ab404ac9c838061cb317c70452251bf8012dd70ad2",
-  "evaluaciones/pnig_2026/06_informe/correspondencia_libros.csv": "79c42d1e679454d8d7491a33dbb79b1e4aba2fbb4fdbb64841b8b4b48add06d8",
-  "evaluaciones/pnig_2026/06_informe/indice_figuras.csv": "8f0c52c98af6fa1d8eecc40e2d30c8c22b9acbefa09a74d0584a5ae32cdf1012",
-  "evaluaciones/pnig_2026/06_informe/rastro_hallazgos.csv": "3770e27cf4aa4848af927b342b94e2bc2c50bbf86e04e5617ac1b743c8b750f8",
-  "evaluaciones/pnig_2026/06_informe/rastro_tablas_figuras.csv": "31b9bbee8183e8051b281af132366e0d8a6df33a460d6c0bcf4995348b5a4fd7"
+  "evaluaciones/pnig_2026/06_informe/correspondencia_libros.csv": "eb52977904d8ab3f5b0c577a82c1280bbacaa821a55d624b5b5f26ac570ae5a3",
+  "evaluaciones/pnig_2026/06_informe/indice_figuras.csv": "f0fb938a216ebdbcde286647ff353c09f867a861734188c02b4749cdfbaecf51",
+  "evaluaciones/pnig_2026/06_informe/rastro_hallazgos.csv": "36a37dec4ef3d34025e4576a9dd6d947b44af994a5b604fb6ee9f80f7397e90d",
+  "evaluaciones/pnig_2026/06_informe/rastro_tablas_figuras.csv": "8a99d9660e9cd216f8b9453d352a19f8b4feac05a31f96d95ab88d1321b5175d"
  },
  "figuras": {
-  "actores.html": "4428023667523b7a74d18efb94678416d49367654e8d87049c7ea0b799788c68",
+  "actores.html": "13114ec57a007a83307b07daa874b3961fb8f1555f38548f95b2b327da487bd3",
   "alin_horizontal.html": "58767066ee06cb45b78e8c459c0f2bfdc0c0f1b2945fa7ff1eb204baba9ab4aa",
-  "alin_internacional.html": "291c9693bfdbf98694aef0713515a0ed0cff2dee570af7caa77d26a57d624fb8",
-  "alin_vertical.html": "504868dc9864052ccb3e2f8a424859f9eb0db25f15553bccf4312113145bea5f",
+  "alin_internacional.html": "28d7fbe9aa4851622f6b19157f217291cbb3e01ef612f8fc53574ed83a7807a6",
+  "alin_vertical.html": "081aa009f6a5f441cab1660a9a266e7dcad2beeed8085dad19da8c5660cdf09a",
   "cadena_valor.html": "db5073eeab933fd066b8d342817c82ceb1886a0a87017490a8f4bf13be9404f1",
-  "conaig_sesiones.html": "3c0991da5c3f339e858034e36948dce1f0ae9c3170f08321a785bf2ff97136c7",
+  "cantidad_evidencia.html": "61b3db99c462b00af738aecf7fd9df32609a42230d575111548d6d0a1c64ceec",
+  "conaig_sesiones.html": "c5eee8aa26579dfbedcaff8524cb6e72692c61ba93666094fa757522e0f3ece4",
   "conceptual_conceptos.html": "d3a0ad077a1ec4edc09d4a9de18e613802faedd6ce9a95b9af84093cbaf3864d",
   "conceptual_planos.html": "818d136f25fb01d3e51ca48f299cc5469cfdb7a265a3c6ff627cbfc5e403fddc",
+  "cumplimiento_sector.html": "56a99f9da5e7f2374cda4fd1f8b7a406405b4b56831adc5efb1417c87b04425c",
   "enfoques.html": "cca3f89798c79ffab9e29af653a961ad3c02d681da2f74689f9bfa25abe761ee",
   "escala_avance.html": "5c2a199c716d721ee4fc05d39de6083ab3b628bb021a9bf6bc41b549236ce798",
-  "escala_implementacion.html": "228e4b84218656bc6b95272c84ee15ad4a41dbf73d40f692b9d132d69705c6e3",
+  "escala_implementacion.html": "3edeb7e4aff59308e2962b5455c4ea56f6e5b6c2c659995859ccff9a2adb3b19",
   "fichas.html": "4945f14a0c9f4d64d0cec113ce6872f3522514cf5227ced302050a4b13992c5a",
   "flujo_evidencia.html": "e419f379a42ff1f1a5338d889aedd49eef51e048c9d25bc75f38e991ad656396",
   "indicadores.html": "b6dea747e1da84b73f2dce04a44e7ca69cf07648681e4be6c3085d4a05c87cd8",
   "indicadores_2025.html": "fe0afdfbab5278d25c9ec3794f6d8bbce48f55417243df89e8798a0ad3adec6a",
-  "linea_tiempo.html": "1396f2bc1422cb7bbca1f4b2663a5a9f709b9dac75dae37de62cd3704d613344",
-  "mapa_servicios_op1.html": "00082d5f49eaf5cfb842690f9eed17a131d2b1af439fc35aa85a56d29a07e62b",
-  "mapa_servicios_op2.html": "80291baa020aad255abd277cca3fedd01c68fadbd4a1c72f792f662ffd6e4737",
-  "mapa_servicios_op3.html": "57067026c361972f11630b9af127f7fd03bf8213b9056d727fe67587285d834a",
-  "mapa_servicios_op4.html": "7ca1fcec2ad06d4784132bb26084a85a43b7e2d36297284e70e4d75436acb7e1",
-  "mapa_servicios_op5.html": "658218539d2b7df688d6d522c4c7d9d1641827aa67f575de899ef7712d54202a",
-  "mapa_servicios_op6.html": "dc6e6d5bf5da5e2dd3a16c4ea77291ceb695061fcf98b57549ea0c7dd470e7d0",
-  "matriz_evaluacion.html": "710f8b12910649b3ca92f03d3f66337814cf2660b21c38e293dca793ff73b203",
+  "linea_tiempo.html": "29a06fb51834758d7848204dd0e249888d0b105c55b39bda75da6f114d318cd4",
+  "mapa_servicios_op1.html": "d09d95a5577040fa313a4776437743818e62a2b7e52a4b5dc1402dcaae1d8b1d",
+  "mapa_servicios_op2.html": "32b2eb5e8733e2bd54910a7de219f89e330f64dccb86937558dcd527d2b2c60b",
+  "mapa_servicios_op3.html": "9013fadefe8fe8929350b7902a84daa161874b8b5ed42111b54b40190df6585f",
+  "mapa_servicios_op4.html": "1bd25ec59fc81a557ed905809338117d9aad8bb37496a87d3ca76daf6e53889e",
+  "mapa_servicios_op5.html": "b86fdc5bce48988c3501d8aa4b6b41fc0d9a65d2061f57b18d2e161f788bb72c",
+  "mapa_servicios_op6.html": "995d2dbf973258e0ddbbaa9fb16c2cc593626b4c20a511a7954420f0623e32bf",
+  "matriz_evaluacion.html": "20cceb3ea216c2d8da8bc7cb71845bf5e6a9293178c2ae612c2e4046b1dd2cac",
   "problema_publico.html": "b163404549cdb22c360c3f0ea49ae532e9abc65569cef320d4bbc7d37d2a0e2d",
-  "recomendaciones.html": "8a5550c6d71cc2727ef4330e80b246def7a02259d76c9014dce7dee9ac626ad1",
-  "recursos.html": "ce3b8fa702bc3cc173354a5e33e7a73edd1617b53bc80a6f9917513e5dae0076",
-  "solidez.html": "f7b8deb6c72efa14d9089772397f83263fd548092d2c0f6766e6a6199c78c17c",
-  "valoracion.html": "cb1436d3ae83506778af898ee9d661f780fc38a7417d4b96ad5db8cb9d1696a1"
+  "recomendaciones.html": "405ae6cbdf7b9c42538ce458087fda7c0fa48d6092be73162a700d2e53d527ed",
+  "recursos.html": "047c3bd6186c8f0568d86bbb5c6f52d8bd4dfd405afe762b36c21c9c71e30dd6",
+  "valoracion.html": "0a2177c4bbae018c2ae8434c3d30086cda1e0471f9336b694d003978ab4a48da"
  },
  "fijos": {
   "assets/logos/logo_gobierno.png": "5d218b3551b03b71380bb65084afe566843a081468081daf0df43d57277778f0",
@@ -308,7 +309,7 @@
    "Criterios": [
     23,
     4,
-    "018ada1358f5f5e64ddbcda6b3ba4a75c644591084fbc14e06b145fddd337d14"
+    "149ea2a5776d00c08cbd19fb2c10d0a803e090de9fed5f7857b8023381b6f3e4"
    ],
    "Para la entrevista DGIGND": [
     12,
@@ -333,7 +334,7 @@
    "REV_ALI.1 Por servicio": [
     53,
     21,
-    "7b84d2695cc4fec3c7f0c39c6db5503b5fc4156fc4a4d2c286850dcb463a74ef"
+    "0b21524b6642e9c397259cb09694d85cffd678ec9c2f39cd426f5a6829225e51"
    ],
    "REV_ALI.2 Declarado 2019": [
     18,
@@ -399,8 +400,8 @@
    ],
    "Estado por servicio": [
     53,
-    35,
-    "731b131406b7cf7738905d20dc527c58c3510ff891ed038a6ba0a2f471283beb"
+    37,
+    "94003a4c7cd81166035252a14354d883f78db4c8a222d25caa3669687ad9e610"
    ],
    "Factores REP_ENT": [
     880,
@@ -410,7 +411,7 @@
    "Sensibilidad": [
     3,
     5,
-    "4eb122cb470cf1925bc560564fb8dbcfda0afb81280809044942bf7fa085d54c"
+    "20da68ae47747cedeaef695bfe9383c03a3cbf9408e8e781760c635ea3d23938"
    ]
   },
   "evaluaciones/pnig_2026/04_analisis/REV_DOC_matriz_incompatibilidades.xlsx": {
@@ -459,7 +460,7 @@
    "Criterios": [
     16,
     3,
-    "d6a567b702c007ca3cc872ceb4444b4ddcad1000dc76a7efa981707a9c04407e"
+    "95efdba5f8f68d90f4a81cddf265827f1760927be9fe079464845d31a29c58b7"
    ],
    "Descriptores": [
     122,
@@ -494,17 +495,17 @@
    "Matriz de evidencia": [
     186,
     11,
-    "6e7424f92db17d38f56f60ade521c2facd9b80e518412c2633ec17f38a023caa"
+    "322c126129cd3df05e5d04b2df034a37515ac7f06c0b38b588f3ee74625624bb"
    ],
    "Matriz por tipo": [
     25,
-    16,
-    "19efd3dacd4062fd99a9d0a32be1c0c16e0a29120ee5e84d4a39be8690d973cf"
+    20,
+    "e45872c835e1fa6cffaf3000061bf29af536a4706935bafd4df5f5dbef2dcd02"
    ],
    "Plausibilidad por servicio": [
     53,
     8,
-    "6e9f6d0922b19972cda30a1baf882c7b7fc57c80fbfffa848dcd2e545b7940a0"
+    "a0c0e7061ede49f67e42430c533a2a688fdfbd7b1488258f28969328d053305d"
    ],
    "Referencias": [
     173,
@@ -529,12 +530,12 @@
    "Selección académica": [
     559,
     11,
-    "5da20dbe5a36c1ef49569d65608f9506c88122a1627651e9b95989888272cefb"
+    "9b6e8e671e9b19fa7f9926ac27c1d10b743d7c6c8b92076dd119c704ab10da2e"
    ],
    "Tipología": [
     25,
     10,
-    "db09c61411b343d8408a79e5d9581b8d4e25fca67dbbd8e0ba0a918e1e16b844"
+    "cdbb414c792bf96419d60fb615ddccf4e9cd86bb720ff9f37667ef60b36f6c79"
    ]
   },
   "evaluaciones/pnig_2026/04_analisis/REV_IND_2_calidad_fichas.xlsx": {
@@ -762,6 +763,38 @@
     "b9a2b2cf3a6cb6d0683998a23192b47a4b9f6100149dfe004cb7d7156adf9703"
    ]
   },
+  "evaluaciones/pnig_2026/04_analisis/REV_IND_5_cumplimiento_sector.xlsx": {
+   "Con nivel por año": [
+    16,
+    7,
+    "5f59474acfb0489b16d4858f26805f39e0554c47a43e199bae999a3b4dedf79a"
+   ],
+   "Criterios": [
+    5,
+    3,
+    "bb013174d9ba87123160e51e3a16932d7ddcde99570006d63cb7e5e36d589c10"
+   ],
+   "Objetivo por sector": [
+    14,
+    6,
+    "75a6b728f8a5aa0081b4bb7dc3e57b69fd8e4abcb05dbf7428a720bbb2ca9628"
+   ],
+   "Por indicador": [
+    63,
+    16,
+    "9387d48383c3725b84617c6ace18c4412736d1d0f8f27543b5d7805284d2244f"
+   ],
+   "Servicio 2025 por sector": [
+    16,
+    10,
+    "37eea2567b9374c20f790861761f4f9e8a8630ea8a92d480d241506b1570bc63"
+   ],
+   "Servicios por sector": [
+    19,
+    8,
+    "5acfe0574c3cd368c7f29612b25d87875c5130ac4c63907fa06331d8c6e55c1e"
+   ]
+  },
   "evaluaciones/pnig_2026/04_analisis/REV_IND_base_indicadores.xlsx": {
    "Base REV_IND.1": [
     63,
@@ -806,14 +839,14 @@
   },
   "evaluaciones/pnig_2026/04_analisis/matriz_triangulacion_preguntas.xlsx": {
    "Cifras": [
-    158,
+    164,
     3,
-    "07fefb29a352243acf50d663c4fa92f9f6d050e7990efdffa37336bfc7037230"
+    "eb06ee4a1bc8de0db3423665b8b08a849d59d201b052c1181ddb086f9f049c93"
    ],
    "Cobertura": [
-    13,
+    12,
     5,
-    "51d6621aedbf0f04257aa7084fc67fb4313d5a6e54c5793847c3b4b6f98c9e9d"
+    "a8a1fe76b8b3f984835557f080e1203bc065f59ad9ae37673dfd1ee66690e6e7"
    ],
    "Criterios": [
     9,
@@ -821,14 +854,14 @@
     "dafc2a105e1ab592c16aab6b2b078969663e800e59632f41413fe27fae3f34e9"
    ],
    "Evidencias": [
-    157,
+    135,
     8,
-    "1746e337820073230916f9ae88c38fcfa5c41559b0e8a977bf1c3cc2e9634650"
+    "2972f8900d498243ef0478066b631aac411dea28c17db0bc7fe72db4afaaa6c8"
    ],
    "Matriz de triangulación": [
-    44,
+    40,
     17,
-    "22f5be5d094a25677b7af30e31e5068d5771a9a3ab50cb93df178567cb4c0f75"
+    "c5071adffb4d3c297fe6658e7736f19a07b906430bd59d6e5e9a768809bacee9"
    ],
    "Pendientes": [
     1,
@@ -836,9 +869,9 @@
     "2e1388480925ad2383bf3021949117a893d908c67f666b4b9f35318fef4334b0"
    ],
    "Valoración por pregunta": [
-    13,
+    12,
     11,
-    "2c9c73775b60526331056e4c546df526d516204afd46b534d5ab2cc42bf07165"
+    "d388e150aace7d95a7f933ad0f8b4ccdbd3c06c8d1e8665916731699ea56bb80"
    ]
   },
   "evaluaciones/pnig_2026/04_analisis/seguimiento_recomendaciones_previas.xlsx": {
@@ -850,12 +883,12 @@
    "Matriz": [
     94,
     16,
-    "b1f4e0604494fc70a0a7ced5011a6ce09bc5627f096498fcd54be38b6dc2d479"
+    "b5e0783a687d6be3c045716dea1ca3b46bfec9b7e158e96964012c9e78453242"
    ],
    "Resumen por evaluación": [
     6,
     7,
-    "d96aa3d2d5c1945a0da06664a3d33bcbb82bf9590240ac5b16a39af5a97b5c22"
+    "50e3c1356cbe14f32b1cc367cc8c05318e295fbb4f0809c38a911d3bb5f7feac"
    ]
   },
   "evaluaciones/pnig_2026/05_entrevistas/ENTREV_registro_codificacion.xlsx": {

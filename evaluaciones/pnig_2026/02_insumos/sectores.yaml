@@ -1,0 +1,63 @@
+# Sector de cada entidad para el análisis del cumplimiento de los indicadores por sector (ADR-022; decisión del
+# usuario del 2026-12-04). Cada sector reúne a sus organismos adscritos y programas; el JNE, la ONPE, el Poder Judicial y
+# el Ministerio Público van aparte, porque no son sectores del Poder Ejecutivo. El Programa Nacional AURORA se denomina
+# hoy Programa Nacional Warmi Ñan.
+
+# etiqueta «Entidad» de la base de indicadores (consolidado de la OMEP) → sector
+indicadores:
+  MIMP: MIMP
+  MIMP - Programa Nacional AURORA: MIMP
+  SERVIR - PCM: PCM
+  INEI - PCM: PCM
+  MINJUSDH: MINJUSDH
+  MINJUSDH / INPE: MINJUSDH
+  MINSA: MINSA
+  MINEDU: MINEDU
+  MTPE: MTPE
+  MIDIS: MIDIS
+  MINCETUR: MINCETUR
+  MINCETUR / PROMPERÚ: MINCETUR
+  PRODUCE: PRODUCE
+  PRODUCE / FONDEPES: PRODUCE
+  MVCS / COFOPRI: MVCS
+  MIDAGRI / ANA: MIDAGRI
+  JNE: JNE
+  ONPE: ONPE
+  Poder Judicial: Poder Judicial
+
+# responsable de cada servicio en el libro de la revisión documental → sector (los órganos del MIMP, con «MIMP»)
+responsables:
+  ANA: MIDAGRI
+  COFOPRI: MVCS
+  FONDEPES: PRODUCE
+  INEI: PCM
+  INPE: MINJUSDH
+  JNE: JNE
+  JUNTOS: MIDIS
+  MEF: MEF
+  MIDAGRI: MIDAGRI
+  MIDIS: MIDIS
+  MIMP: MIMP
+  MINAM: MINAM
+  MINCETUR: MINCETUR
+  MINEDU: MINEDU
+  MININTER: MININTER
+  MINJUSDH: MINJUSDH
+  MINSA: MINSA
+  MPFN: Ministerio Público
+  MTPE: MTPE
+  ONPE: ONPE
+  PJ: Poder Judicial
+  PRODUCE: PRODUCE
+  PROMPERU: MINCETUR
+  SENCICO: MVCS
+  SERVIR: PCM
+
+# cómo se muestra una entidad del consolidado cuyo nombre cambió
+nombres:
+  MIMP - Programa Nacional AURORA: MIMP - Programa Nacional Warmi Ñan
+
+# orden de presentación: sectores del Poder Ejecutivo y, al final, los organismos que no lo son
+orden: [MIMP, MINSA, MINEDU, MTPE, MINJUSDH, PCM, PRODUCE, MINCETUR, MIDAGRI, MIDIS, MVCS, MEF, MINAM, MININTER, JNE,
+        ONPE, Poder Judicial, Ministerio Público]
+fuera_del_ejecutivo: [JNE, ONPE, Poder Judicial, Ministerio Público]

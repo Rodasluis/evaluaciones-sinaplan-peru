@@ -74,8 +74,8 @@ def test_indicadores(cfg):
 def test_evidencia(cfg):
     r = rev_evi.correr(cfg)
     m = hoja(r, "Matriz por tipo").set_index("Tipo").Plausibilidad
-    assert m.to_dict() == {"T01": "Sólida, favorable", "T02": "Moderada, mixta (evidencia parcial)",
-                           "T03": "Limitada, favorable"}
+    assert m.to_dict() == {"T01": "Moderada, favorable", "T02": "Moderada, mixta (evidencia parcial)",
+                           "T03": "Escasa, favorable"}
     assert len(hoja(r, "Plausibilidad por servicio")) == 6
 
 
@@ -86,7 +86,7 @@ def test_coherencia_y_alineamiento(cfg):
     assert (r["servicios_completos"], r["citas_ubicadas"], r["citas_sin_verificar"]) == (2, 2, 1)
     s = hoja(r, "Coherencia por servicio").set_index("Código")
     assert s.loc["1.2.1", "Vacíos detectados"] == "Sin indicador vigente; Sin causa ni efecto del modelo"
-    assert s.loc["1.1.1", "Plausibilidad causal"] == "Sólida, favorable"
+    assert s.loc["1.1.1", "Plausibilidad causal"] == "Moderada, favorable"
     assert s.loc["1.2.1", "Estado de implementación"] == "No implementado"
     lin = hoja(r, "Coherencia por lineamiento").set_index("Lineamiento").Valoración
     assert lin["3.2. Evaluar la gestión"] == "Rota" and lin["1.1. Ampliar la oferta"] == "Completa"

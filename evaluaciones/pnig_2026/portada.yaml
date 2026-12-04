@@ -2,12 +2,12 @@
 # Todo lo que se ve en la portada sale de aquí: no hace falta tocar código para cambiar textos, logos o colores.
 portada:
   # Diseño: centrado (G), el único vigente desde la ronda 35 (src/nucleo/portada/opcion_g.py).
-  etiqueta: "Informe de evaluación de cierre"
+  etiqueta: "Informe de evaluación"   # sin «de cierre» por recomendación de la DGIGND (ADR-020)
   titulo: "Política Nacional de Igualdad de Género (2019–2025)"
   subtitulo: ""   # vacío desde la ronda 33 (pedido del usuario): la portada no lleva subtítulo
   institucion: "Ministerio de la Mujer y Poblaciones Vulnerables"
   organo_elaborador: "Oficina General de Monitoreo, Evaluación de Políticas y Gestión Descentralizada · Oficina de Monitoreo y Evaluación de Políticas"
-  lugar_fecha: "Lima, noviembre de 2026"
+  lugar_fecha: "Lima, diciembre de 2026"
   logos:
     institucion: "assets/logos/logo_institucion.png"
     gobierno: "assets/logos/logo_gobierno.png"

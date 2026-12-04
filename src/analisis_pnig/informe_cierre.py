@@ -1,4 +1,5 @@
-"""Informe de evaluación de cierre de la PNIG (2019–2025), versión autocontenida (ADR-010).
+"""Informe de evaluación de la PNIG (2019–2025), versión autocontenida (ADR-010); sin la denominación «de cierre»
+desde las observaciones de la DGIGND (ADR-020).
 
 El informe se entiende sin la nota metodológica, sin el repositorio y sin el equipo evaluador: la metodología completa
 está en la sección 2; cada tabla y figura se introduce y se interpreta; cada sección abre con su pregunta de evaluación
@@ -44,6 +45,8 @@ import informe_evidencia as EV  # noqa: E402
 import informe_referencias as R  # noqa: E402
 import sintesis_hallazgos as S  # noqa: E402
 from d2_autoridades_2026 import NOTA_2026  # noqa: E402
+from docx.oxml.ns import qn  # noqa: E402
+from lxml import etree  # noqa: E402
 from docx_mimp import Documento, fmt_num, lista_es, millones, monto  # noqa: E402
 from entrev_guias_entrevista import APLICACION, APLICADA, ORIENTADORAS, SALIDA as GES  # noqa: E402
 from nucleo.portada import agregar_portada  # noqa: E402
@@ -51,6 +54,7 @@ import os as _os, sys as _sys  # noqa: E401
 _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))  # src/, núcleo
 from nucleo.config import cargar as _cargar_config  # noqa: E402
 from nucleo.config import insumo  # noqa: E402
+from nucleo.evidencia import parametros as _parametros_evidencia  # noqa: E402
 EVAL = _cargar_config().raiz  # carpeta de la evaluación (variable EVALUACION; por defecto pnig_2026)
 
 SALIDA = f"{EVAL}/06_informe/2026_mimp-ogmepgd_informe-evaluacion-cierre-pnig.docx"
@@ -91,8 +95,43 @@ ENCUESTA_REF = {"ENAHO": "INEI (2026), microdatos de la ENAHO", "ENDES": "INEI (
                 "ENARES": "INEI (2026), microdatos de la ENARES", "ENUT": "INEI (2026), microdatos de la ENUT"}
 LIMPIEZA = [(" y las funciones del repositorio «Indicadores ENDES»", ""), ("repositorio «Indicadores ENDES»", ""),
             ("informes de cumplimiento de la LIO (MIMP, 2018, p. 26, y 2022, p. 103; ",
-             "informes LIO 2018, p. 26, y 2022, p. 103 (")]
+             "informes LIO 2018, p. 26, y 2022, p. 103 ("),
+            # comentarios 1215 y 1223 de la DGIGND: son ámbitos de inferencia del INEI, no departamentos
+            ("departamentos con estimación", "ámbitos con estimación")]
 TITULOS, LEYENDAS = [], []
+# nombres vigentes de las entidades del consolidado (el Programa Nacional AURORA es hoy Warmi Ñan; ADR-022)
+NOMBRES_ENTIDAD = insumo("sectores.yaml").get("nombres", {})
+# cantidad de evidencia (ADR-021): pesos por diseño y niveles por puntaje, de config.yaml
+PESOS_EVI, NIVELES_EVI = _parametros_evidencia(_cargar_config()["escalas"].get("cantidad_evidencia"))
+
+
+def rangos_evi():
+    """Tramo de puntaje de cada nivel de la cantidad de evidencia: «6 puntos o más», «2 a 5», «0 o 1»."""
+    salida, techo = {}, None
+    for desde, nivel in NIVELES_EVI:   # de mayor a menor
+        lo = int(desde)
+        if techo is None:
+            salida[nivel] = f"{lo} puntos o más"
+        else:
+            salida[nivel] = f"{lo} o {techo}" if techo - lo == 1 else f"{lo} a {techo}"
+        techo = lo - 1
+    return salida
+
+
+def regla_evi():
+    """Regla de la cantidad de evidencia en una oración, con los pesos y los tramos de config.yaml."""
+    r = rangos_evi()
+    return (f"{PESOS_EVI['Revisión sistemática']:g} puntos por cada revisión sistemática o metaanálisis y "
+            f"{PESOS_EVI['Experimental']:g} por cada evaluación experimental o cuasiexperimental de contexto comparable; "
+            f"con {r['Abundante']}, la evidencia es abundante; con {r['Moderada']}, moderada, y con {r['Escasa']}, "
+            f"escasa")
+
+
+def nota_tipos(tip):
+    """Nota al pie del resumen con la lista de los tipos de intervención (comentario 372 de la DGIGND)."""
+    nombres = [EV._minuscula(x) for x in tip.nombre]
+    return (f"Los {len(nombres)} tipos de intervención son: " + "; ".join(nombres[:-1]) + " y " + nombres[-1] +
+            ". El numeral 3.3 presenta la evidencia de cada tipo y el Anexo 4, los servicios que comprende.")
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -177,6 +216,10 @@ class Nombrador:
         return salida
 
 
+# «D.S. N.° 008-2019-MIMP», «D.S. 056-2018-PCM», «R.M. N.° 116-2021-MIMP», «R.M. 116-2021-MIMP»
+SIGLAS_NORMA = (re.compile(r"\bD\.S\. (?:N\.° ?|N° ?|Nº ?)?(?=\d)"), re.compile(r"\bR\.M\. (?:N\.° ?|N° ?|Nº ?)?(?=\d)"))
+
+
 class Informe(Documento):
     """Documento del informe: aplica la primera mención en párrafos, viñetas y celdas del cuerpo."""
 
@@ -196,6 +239,11 @@ class Informe(Documento):
             return fn(*a, **kw)
         finally:
             self._sin_nombrar = previo
+
+    def seguir(self, par, *piezas):
+        if not self._sin_nombrar:
+            piezas = self.N.piezas(list(piezas))
+        return super().seguir(par, *piezas)
 
     def h1(self, texto):
         return self._sin(super().h1, texto)
@@ -217,6 +265,22 @@ class Informe(Documento):
 
     def cita(self, texto, fuente):
         return self._sin(super().cita, texto, fuente)
+
+    def guardar(self, ruta, **kw):
+        """Observación de la DGIGND (2026-11-25): «D.S.» y «R.M.» se escriben completos en todo el informe, también en
+        los textos que vienen de los libros de datos (Anexos 3 y 7) y en las notas al pie."""
+        raices = [self.d.element] + ([self._notas_pie[1]] if self._notas_pie else [])
+        for raiz in raices:
+            for t in raiz.iter(qn("w:t")):
+                if t.text and ("D.S." in t.text or "R.M." in t.text):
+                    t.text = SIGLAS_NORMA[1].sub("Resolución Ministerial N.° ", SIGLAS_NORMA[0].sub(
+                        "Decreto Supremo N.° ", t.text))
+                    t.text = re.sub(r"\bR\.M\.(?=[\s;,)]|$)", "resolución ministerial",
+                                    re.sub(r"\bD\.S\.(?=[\s;,)]|$)", "decreto supremo", t.text))
+        if self._notas_pie and not hasattr(self._notas_pie[0], "element"):
+            self._notas_pie[0]._blob = etree.tostring(self._notas_pie[1], xml_declaration=True, encoding="UTF-8",
+                                                      standalone=True)
+        return super().guardar(ruta, **kw)
 
     def titulo_indice(self, texto):
         return self._sin(super().titulo_indice, texto)
@@ -260,9 +324,283 @@ def pie_hallazgo(h):
     return base + "véase el Anexo 2."
 
 
+def alineamiento_17(d, C, P, FI):
+    """Numeral 1.7: qué es el alineamiento, cómo se valoró y qué resultó, con las cifras del libro de coherencia y
+    alineamiento (comentario 627 de la DGIGND y pedido del usuario del 2026-12-01)."""
+    reg = pd.read_excel(MAC, sheet_name="REV_ALI.2 Registro", dtype=str)
+    per = reg[reg.Momento.str.contains("Periodo")]
+    vp = C["vert_periodo"]
+    tot = int(sum(vp))
+    assert len(per) == tot, (len(per), vp)
+    por_op = pd.crosstab(per.OP, per.Correspondencia)
+    por_inst = pd.crosstab(per.Instrumento, per.Correspondencia)
+    sin = per[per.Correspondencia == "Sin correspondencia"]
+    # el texto describe estas cuatro relaciones sin correspondencia; si el libro cambia, hay que revisar el texto
+    assert sorted(zip(sin.OP, sin.Instrumento)) == [("OP2", "PESEM 2018–2026"),
+                                                    ("OP3", "PGG 2025–2026 (D.S. 141-2025-PCM)"),
+                                                    ("OP5", "PGG 2025–2026 (D.S. 141-2025-PCM)"),
+                                                    ("OP6", "PGG 2025–2026 (D.S. 141-2025-PCM)")], sin
+    dec = pd.read_excel(MAC, sheet_name="REV_ALI.2 Declarado 2019", dtype=str)
+    dec_ok = int(dec["Valoración"].str.startswith("Consistente").sum())
+    ej_dir = per[(per.OP == "OP1") & (per.Instrumento == "Políticas de Estado")].iloc[0]
+    ej_ind = per[(per.OP == "OP2") & (per.Instrumento == "Plan Bicentenario")].iloc[0]
+    assert ej_dir.Correspondencia == "Directa" and ej_ind.Correspondencia == "Indirecta"
+    d.h2("1.7 Alineamiento")
+    d.p("El alineamiento muestra cómo se vinculaban los objetivos prioritarios de la PNIG con los instrumentos de "
+        "planeamiento de mayor jerarquía y con los compromisos internacionales del Perú. La Guía de políticas "
+        "nacionales del CEPLAN llama vertical al alineamiento que busca vincular «los objetivos prioritarios de la "
+        "política nacional con los ejes y lineamientos u otros elementos expresados en la PGG, la que a su vez se "
+        "vincula con el PEDN» (CEPLAN, 2024b, p. 63). Esta evaluación lo revisó con los instrumentos vigentes en el "
+        "periodo 2019–2025: las Políticas de Estado del Acuerdo Nacional, el Plan Bicentenario, el PEDN al 2050, las "
+        "cuatro políticas generales de gobierno (PGG) del periodo y el PESEM 2018–2026 del sector Mujer y Poblaciones "
+        "Vulnerables. El análisis "
+        "de las relaciones con otras políticas nacionales se desarrolla en el numeral 3.4.")
+    d.p(f"Cada objetivo prioritario se contrastó con cada instrumento, relación por relación, y cada relación se valoró "
+        f"con la cita literal del instrumento y la escala del numeral 2.4. Una relación es directa cuando el "
+        f"instrumento enuncia el mismo cambio sobre la misma población; indirecta, cuando el objetivo contribuye a un "
+        f"propósito más amplio del instrumento, y sin correspondencia, cuando ningún objetivo, eje o lineamiento del "
+        f"instrumento guarda relación con él. Por ejemplo, la relación del OP1 con la {ej_dir.Referencia}, es directa, "
+        f"porque esa política dispone «{ej_dir.Cita}»; en cambio, la del OP2 con el Plan Bicentenario es indirecta, "
+        f"porque el plan se limita a «{ej_ind.Cita}», mientras que el OP2 abarcaba los derechos a la salud sexual y "
+        f"reproductiva. La figura siguiente presenta la relación de cada objetivo con cada instrumento.")
+    fig(d, FI, "alin_vertical")
+    con = vp[0] + vp[1]
+    op1 = por_op.loc["OP1"]
+    op6 = por_op.loc["OP6"]
+    pe = por_inst.loc["Políticas de Estado"]
+    d.p(f"En el periodo 2019–2025, el alineamiento vertical fue alto: de las {tot} relaciones evaluadas (seis "
+        f"objetivos frente a ocho instrumentos), {con} ({round(100 * con / tot)} %) tuvieron correspondencia, "
+        f"{vp[0]} directa y {vp[1]} indirecta, y solo {vp[2]} carecieron de ella. El OP1 tuvo el alineamiento más "
+        f"directo: sus {int(op1.get('Directa', 0))} relaciones son directas, porque todos los instrumentos enuncian la "
+        f"reducción de la violencia contra las mujeres. El OP6 tuvo {int(op6.get('Directa', 0))} relación directa y "
+        f"{int(op6.get('Indirecta', 0))} indirectas: los instrumentos se vinculaban con él a través de objetivos más "
+        f"amplios de igualdad y no discriminación, que no mencionan los patrones socioculturales. Las {vp[2]} relaciones sin correspondencia son 3 con la PGG "
+        f"2025–2026, cuyos lineamientos no tratan la participación de las mujeres, la igualdad entre mujeres y hombres "
+        f"ni la discriminación (OP3, OP5 y OP6), y 1 con el PESEM 2018–2026, que no aborda la salud sexual y "
+        f"reproductiva, a cargo del sector Salud (OP2). Entre los instrumentos, las Políticas de Estado fueron las de "
+        f"correspondencia más directa: {int(pe.get('Directa', 0))} de sus 6 relaciones son directas.")
+    d.p(f"Al aprobarse, la PNIG declaró {len(dec)} relaciones con las Políticas de Estado y el Plan Bicentenario. De "
+        f"ellas, {dec_ok} son consistentes y {len(dec) - dec_ok} no lo son, porque la acción del instrumento "
+        f"correspondía a otro objetivo de la propia PNIG; por ejemplo, el acceso al ahorro y al crédito, que es materia "
+        f"del OP4, se declaró como alineamiento del OP6.")
+    i4, i4n = P["int4"], P["int4_n"]
+    reg4 = pd.read_excel(MAC, sheet_name="REV_ALI.4 Registro", dtype=str)
+    reg4 = reg4[reg4.Instrumento.isin([c for c, _ in FIGI.VINCULANTES])]
+    cedaw = reg4[reg4.Instrumento == "CEDAW"].set_index("OP").Correspondencia
+    belem = reg4[reg4.Instrumento == "Convención de Belém do Pará"].set_index("OP").Correspondencia
+    assert len(reg4) == i4n and cedaw["OP1"] == "Indirecta" and (cedaw.drop("OP1") == "Directa").all()
+    bel_dir, bel_ind = sorted(belem[belem == "Directa"].index), sorted(belem[belem == "Indirecta"].index)
+    d.p("Los compromisos internacionales se revisaron solo con los instrumentos vinculantes para el Perú: la "
+        "Convención sobre la eliminación de todas las formas de discriminación contra la mujer (CEDAW) y la "
+        "Convención Interamericana para prevenir, sancionar y erradicar la violencia contra la mujer (Convención de "
+        "Belém do Pará). No se incluyen las Observaciones finales del Comité CEDAW al Perú, la Plataforma de Acción de "
+        "Beijing, la Agenda 2030 ni la Estrategia de Montevideo, porque son recomendaciones o agendas cuya aplicación "
+        "queda a criterio del país. La figura siguiente presenta, para cada objetivo, el artículo de cada convención "
+        "con que se vincula.")
+    fig(d, FI, "alin_internacional")
+    sin_c = i4.get("Sin correspondencia", 0)
+    d.p(f"De las {i4n} relaciones evaluadas, {i4.get('Directa', 0)} son directas, {i4.get('Indirecta', 0)} "
+        f"indirectas y {sin_c if sin_c else 'ninguna'} {'carecen' if sin_c > 1 else 'carece'} de correspondencia. "
+        f"Con la CEDAW, {int((cedaw == 'Directa').sum())} de los 6 objetivos tienen un artículo que enuncia el mismo "
+        f"cambio, como el artículo 12 para la salud sexual y reproductiva o el artículo 5, literal a, para los patrones "
+        f"socioculturales; el OP1 se vincula con ella de forma indirecta, porque el texto de la CEDAW no menciona "
+        f"expresamente la violencia y la relación pasa por la condena de la discriminación de sus artículos 1 y 2. Con "
+        f"la Convención de Belém do Pará, que trata la violencia, la relación es directa para "
+        f"{lista_es(['el ' + o for o in bel_dir])} e indirecta para {lista_es(['el ' + o for o in bel_ind])}, que se vinculan con derechos generales de las "
+        f"mujeres que la convención reconoce. Los objetivos de la PNIG respondían, así, a los compromisos vinculantes "
+        f"que el Perú asumió.")
+
+
+# tildes que los datos abiertos del MEF omiten en sus denominaciones (corrección de la DGIGND, revisión del
+# 25-11-2026, en el Anexo 3); además, toda palabra terminada en «cion» o «sion» pasa a «ción» o «sión»
+TILDES_MEF = {"consejeria": "consejería", "genero": "género", "gestion": "gestión", "guias": "guías",
+              "metodos": "métodos", "politicas": "políticas", "politica": "política", "simultaneo": "simultáneo",
+              "tecnica": "técnica", "tecnicas": "técnicas", "tecnico": "técnico", "tecnicos": "técnicos",
+              "traves": "través", "victimas": "víctimas", "victima": "víctima", "psicologica": "psicológica",
+              "psicologicas": "psicológicas", "busqueda": "búsqueda", "publica": "pública", "publicas": "públicas",
+              "publico": "público", "publicos": "públicos", "economica": "económica", "economicas": "económicas",
+              "area": "área", "areas": "áreas", "credito": "crédito", "creditos": "créditos", "basica": "básica",
+              "juridica": "jurídica", "linea": "línea", "tecnologia": "tecnología", "agricola": "agrícola",
+              "academica": "académica", "organos": "órganos", "regimen": "régimen"}
+
+
+def tildes_mef(texto):
+    """Repone las tildes de una denominación del MEF, respetando la mayúscula inicial de cada palabra."""
+    def una(m):
+        w = m.group(0)
+        b = w.lower()
+        nuevo = TILDES_MEF.get(b) or (b[:-3] + "ión" if b.endswith(("cion", "sion")) and len(b) > 5 else b)
+        return nuevo[0].upper() + nuevo[1:] if w[0].isupper() else nuevo
+    return re.sub(r"[A-Za-zÁÉÍÓÚáéíóúÑñÜü]+", una, texto)
+
+
+# notas al pie que insertó la DGIGND (revisión del 25-11-2026) en medio de un párrafo: marca → texto de la nota
+NOTAS_DGIGND = {
+    "[[NOTA_OGAJ]]": "Conforme lo señala en su Informe N.° D000926-2026-MIMP-OGAJ, de fecha 11 de noviembre de 2026.",
+    # precisión del usuario (2026-12-02): 4 de los 7 indicadores sin valor oficial 2025 se miden con la ENDES
+    "[[NOTA_VALOR]]": "Sobre todo porque, al momento del cierre del reporte de seguimiento, aún no se contaba con la "
+                      "publicación de los resultados de la ENDES, fuente de 4 de los 7 indicadores sin valor.",
+}
+
+
+def p_con_notas(d, texto, **kw):
+    """Párrafo con notas al pie en las marcas de NOTAS_DGIGND."""
+    import re as _re
+    trozos = _re.split(r"(\[\[NOTA_[A-Z]+\]\])", texto)
+    par = d.p(trozos[0], **kw)
+    for t in trozos[1:]:
+        if t in NOTAS_DGIGND:
+            d.nota_pie(par, NOTAS_DGIGND[t])
+        elif t:
+            d.seguir(par, t)
+    return par
+
+
+def cumplimiento_sector_53(d, C, H, FI):
+    """Numeral 5.3: cumplimiento de los indicadores por sector (ADR-022), con REV_IND.5."""
+    cs = S.cumplimiento_sector(C)
+    s, an, sv, op = C["sec_srv25"], C["sec_anual"], C["sec_servicios"], C["sec_op"]
+    d.p("Este numeral agrupa por sector los indicadores de la Política para ver dónde se cumplieron las metas y dónde "
+        "faltó información. Cada entidad se asigna a su sector con sus organismos adscritos y programas: el MIMP con el "
+        "Programa Nacional Warmi Ñan; la PCM con SERVIR y el INEI; el MINJUSDH con el INPE; el MVCS con COFOPRI y "
+        "el SENCICO; el MINCETUR con PROMPERÚ; el PRODUCE con FONDEPES; el MIDAGRI con la ANA, y el MIDIS con el Programa "
+        "Juntos. El JNE, la ONPE, el Poder Judicial y el Ministerio Público se presentan aparte, porque no son sectores "
+        "del Poder Ejecutivo. El nivel de avance es el de la semaforización de los reportes de seguimiento (numeral "
+        "2.4). La lectura es descriptiva y no un ranking: los sectores tienen distinto número de indicadores, solo "
+        "tienen indicador los servicios con protocolo aprobado y un nivel con posible falla de planeación indica una "
+        "meta mal fijada antes que un buen o un mal desempeño.")
+    hallazgo(d, H, "I2-H4")
+    d.p("La tabla siguiente presenta, por sector u organismo, el nivel de avance de sus indicadores de servicio en 2025.")
+    tot = s.sum()
+    cols = ["Alto", "Alto con posible falla de planeación", "Medio", "Bajo", "Bajo con posible falla de planeación",
+            "Sin valor", "Sin sentido definido o no interpretable"]
+    filas = [[x, str(int(r["Indicadores de servicio"]))] + [str(int(r[c])) for c in cols] for x, r in s.iterrows()]
+    filas.append(["Total", str(int(tot["Indicadores de servicio"]))] + [str(int(tot[c])) for c in cols])
+    d.tabla(["Sector u organismo", "Indicadores", "Alto", "Alto con posible falla", "Medio", "Bajo",
+             "Bajo con posible falla", "Sin valor", "Sin sentido definido"], filas,
+            [1500, 1150, 650, 950, 750, 650, 950, 850, 1576], size=15, grupos=(len(filas) - 1,),
+            leyenda="Indicadores de servicio por sector y nivel de avance, 2025",
+            fuente="Fuente: reportes de seguimiento de la PNIG (Anexo 5); OGMEPGD (2026). Elaboración propia.",
+            rastro="REV_IND_5_cumplimiento_sector.xlsx, hoja «Servicio 2025 por sector»",
+            nota="Un indicador sin meta, sin valor o sin sentido definido no tiene nivel de avance. El JNE, la ONPE y el "
+                 "Poder Judicial no son sectores del Poder Ejecutivo.", nombrar=False)
+    d.p(f"La tabla muestra que {int(tot['Con nivel de avance 2025'])} de los {int(tot['Indicadores de servicio'])} "
+        f"indicadores de servicio tuvieron nivel de avance en 2025; los que no lo tuvieron, {int(tot['Sin valor'])} sin "
+        f"valor y {int(tot['Sin sentido definido o no interpretable'])} sin sentido definido, se reparten en "
+        f"{int(((s['Sin valor'] + s['Sin sentido definido o no interpretable']) > 0).sum())} sectores u organismos. La figura siguiente presenta la misma distribución, con el largo de cada barra proporcional "
+        f"al número de indicadores del sector.")
+    fig(d, FI, "cumplimiento_sector")
+    falla_cols = ["Alto con posible falla de planeación", "Bajo con posible falla de planeación"]
+    falla = s[falla_cols].sum(axis=1)
+    falla_txt = lista_es([f"{S.con_articulo(x)} ({int(falla[x])} de {int(s.loc[x, 'Indicadores de servicio'])})"
+                          for x in s.index if falla[x]])
+    d.p(f"La figura muestra un cumplimiento desigual. Los {len(cs['todos'])} sectores u organismos que tuvieron todos "
+        f"sus indicadores con nivel de avance ({lista_es(cs['todos'])}) tienen entre "
+        f"{int(s.loc[cs['todos'], 'Indicadores de servicio'].min())} y {int(s.loc[cs['todos'], 'Indicadores de servicio'].max())} "
+        f"indicadores cada uno: {cs['todos_alto']} quedaron en nivel alto y {cs['todos_falla']} en alto con posible falla "
+        f"de planeación. El MIMP, que concentró {cs['mimp_n']} de los "
+        f"{cs['n_ind']} indicadores, combinó {cs['mimp_txt']}. Quedaron sin valor indicadores {cs['sin_valor_txt']}. "
+        f"Los {cs['falla']} niveles con posible falla de planeación, que se leen como metas mal fijadas, se reparten en "
+        f"{falla_txt}; en esos sectores, el nivel alto no basta para afirmar que la meta se cumplió.")
+    anios = [c for c in an.columns if str(c).isdigit()]
+    baja = [x for x in an.index if an.loc[x, anios[-1]] < an.loc[x, anios[-2]]]
+    d.p("La tabla siguiente muestra cuántos indicadores de servicio de cada sector tuvieron nivel de avance en cada año, "
+        "es decir, contaron con meta y con valor reportado.")
+    filas = [[x, str(int(r["Indicadores de servicio"]))] + [str(int(r[a])) for a in anios] for x, r in an.iterrows()]
+    t_an = an.sum()
+    filas.append(["Total", str(int(t_an["Indicadores de servicio"]))] + [str(int(t_an[a])) for a in anios])
+    d.tabla(["Sector u organismo", "Indicadores"] + [str(a) for a in anios], filas,
+            [2600, 1226] + [1040] * len(anios), size=15, grupos=(len(filas) - 1,),
+            leyenda="Indicadores de servicio con nivel de avance por sector y año, 2021–2025",
+            fuente="Fuente: reportes de seguimiento de la PNIG (Anexo 5); OGMEPGD (2026). Elaboración propia.",
+            rastro="REV_IND_5_cumplimiento_sector.xlsx, hoja «Con nivel por año»", nombrar=False)
+    d.p(f"Los indicadores con nivel de avance pasaron de {int(t_an[anios[0]])} en {anios[0]} a {int(t_an[anios[-1]])} "
+        f"en {anios[-1]}, a medida que los protocolos aprobados fijaron metas para los servicios. El avance no fue "
+        f"lineal en todos los sectores"
+        + (f": {lista_es([S.con_articulo(x) for x in baja])} tuvo menos indicadores con nivel en {anios[-1]} que en "
+           f"{anios[-2]}, porque sus valores de {anios[-1]} no se reportaron." if len(baja) == 1 else
+           f": {lista_es([S.con_articulo(x) for x in baja])} tuvieron menos indicadores con nivel en {anios[-1]} que en "
+           f"{anios[-2]}, porque sus valores de {anios[-1]} no se reportaron." if baja else "."))
+    op_n = op.groupby("Sector").size()
+    op_sv = op[op["Nivel agrupado"] == "Sin valor"].groupby("Sector").size()
+    orden_op = [x for x in s.index.tolist() + op_n.index.tolist() if x in op_n.index]
+    orden_op = list(dict.fromkeys(orden_op))
+    d.p(f"Los {len(op)} indicadores de objetivo prioritario se reparten en {len(op_n)} sectores: "
+        + lista_es([f"{S.con_articulo(x)} ({int(op_n[x])})" for x in orden_op]) +
+        f". En 2025, el reporte oficial no tuvo valor para "
+        + lista_es([f"{int(op_sv[x])} de los {int(op_n[x])} {S.de_articulo(x)}" for x in orden_op if x in op_sv.index])
+        + f"; esta evaluación estimó o recalculó {len(C['op_est25'])} de esos {C['op_sinvalor_2025']} valores "
+        f"(numeral 5.2).")
+    poca = [x for x in sv.index if sv.loc[x, "Servicios a cargo"] >= 3
+            and sv.loc[x, "Con indicador aprobado"] / sv.loc[x, "Servicios a cargo"] < 0.5]
+    d.p("El cumplimiento de los indicadores depende de que los servicios tengan indicador. La tabla siguiente cruza, "
+        "para cada sector u organismo, los servicios que tuvo a cargo con su estado de implementación (numeral 4.1) y "
+        "con los que contaron con indicador aprobado.")
+    filas = [[x, str(int(r["Servicios a cargo"])), str(int(r["Implementados"])),
+              str(int(r["Implementados parcialmente"])), str(int(r["No implementados"])),
+              str(int(r["Con indicador aprobado"])), str(int(r["Indicadores de servicio"]))] for x, r in sv.iterrows()]
+    d.tabla(["Sector u organismo", "Servicios a cargo", "Implementados", "Implementados parcialmente",
+             "No implementados", "Con indicador aprobado", "Indicadores de servicio"], filas,
+            [1700, 1050, 1350, 1350, 1350, 1200, 1026], size=15,
+            leyenda="Servicios a cargo de cada sector, estado de implementación e indicadores",
+            fuente="Fuente: protocolos de los servicios (Anexo 10); reportes de seguimiento de la PNIG (Anexo 5); "
+                   "OGMEPGD (2026); MIMP (2020-2026). Elaboración propia.",
+            rastro="REV_IND_5_cumplimiento_sector.xlsx, hoja «Servicios por sector»",
+            nota="Un servicio con más de un sector responsable cuenta en cada uno; por eso la suma de los servicios a "
+                 "cargo supera los 52 servicios de la PNIG.", nombrar=False)
+    d.p(f"La tabla muestra que la medición alcanzó solo a una parte de los servicios de algunos sectores: "
+        + lista_es([f"{S.con_articulo(x)} tuvo {int(sv.loc[x, 'Servicios a cargo'])} servicios a cargo y "
+                    f"{int(sv.loc[x, 'Con indicador aprobado'])} con indicador aprobado" for x in poca])
+        + f". {cs['sin_ind_txt']} En esos casos, el cumplimiento del sector no puede valorarse con indicadores.")
+    hallazgo(d, H, "I2-H5")
+
+
+def conclusion_sector(d, C):
+    """Conclusión sobre el cumplimiento de los indicadores por sector (pedido del usuario del 2026-12-04)."""
+    cs = S.cumplimiento_sector(C)
+    s = C["sec_srv25"]
+    sin_valor = [x for x in cs["sin_valor"] if x != "MIMP"]
+    d.h2("Cumplimiento de los indicadores por sector")
+    d.p(f"El cumplimiento de los indicadores por sector fue desigual y dependió tanto del desempeño de los sectores como "
+        f"de su capacidad de medir. En 2025, {len(cs['todos'])} de los {cs['n_sec']} sectores u organismos con "
+        f"indicadores de servicio tuvieron todos con nivel de avance, {cs['todos_alto']} en alto y {cs['todos_falla']} "
+        f"en alto con posible falla de planeación, pero cada uno tiene entre "
+        f"{int(s.loc[cs['todos'], 'Indicadores de servicio'].min())} y {int(s.loc[cs['todos'], 'Indicadores de servicio'].max())} "
+        f"indicadores; el MIMP, con {cs['mimp_n']} de los {cs['n_ind']}, combinó niveles alto, medio y bajo; "
+        f"{lista_es([S.con_articulo(x) for x in sin_valor])} dejaron indicadores sin valor, y "
+        f"{cs['n_sin_ind']} sectores u organismos con servicios a cargo no tuvieron ningún indicador. Como "
+        f"{cs['falla']} de los {int(s['Con nivel de avance 2025'].sum())} niveles calculados muestran una posible falla "
+        f"de planeación, el nivel alto no basta para afirmar que un sector cumplió. El cumplimiento por sector refleja, "
+        f"así, lo mismo que el conjunto de la Política: un sistema de medición que no alcanzó a todos los servicios ni "
+        f"aseguró metas bien fijadas y valores anuales.")
+
+
+# notas al pie que definen un término en su primera mención dentro de un hallazgo: (frase, nota)
+NOTA_EN_HALLAZGO = {
+    # comentarios 1215 y 1223 de la DGIGND y pedido del usuario del 2026-12-01
+    "D1-H5": ("ámbitos departamentales",
+              "Ámbito de inferencia: zona geográfica para la que la muestra de una encuesta del INEI está diseñada "
+              "para dar estimaciones confiables. La ENAHO tiene como dominios de estudio los 24 departamentos y la "
+              "ENDES, cada uno de los 24 departamentos y la Provincia Constitucional del Callao (INEI, 2025b, fichas "
+              "técnicas de la ENAHO 2025, p. 10, y de la ENDES 2025, p. 8). Esta evaluación usa los 26 ámbitos con que "
+              "el INEI publica sus estimaciones departamentales: 23 departamentos, la Provincia Constitucional del "
+              "Callao y el departamento de Lima dividido en Lima Metropolitana, que comprende los 43 distritos de la "
+              "provincia de Lima, y Región Lima, que comprende las otras nueve provincias del departamento (INEI, "
+              "2025a, p. 15). La EPEN reúne el Callao con Lima Metropolitana y la ENA no separa Lima Metropolitana de "
+              "Región Lima. Una estimación es confiable cuando su coeficiente de variación es de 15 % o menos."),
+}
+
+
 def hallazgo(d, H, ident):
     h = H[ident]
-    par = d.p(h["enunciado"], after=40 if h["salvedad"] else None, recuadro="hallazgo")
+    if ident in NOTA_EN_HALLAZGO:
+        frase, nota = NOTA_EN_HALLAZGO[ident]
+        i = h["enunciado"].index(frase) + len(frase)
+        par = d.p(h["enunciado"][:i], after=40 if h["salvedad"] else None, recuadro="hallazgo")
+        d.nota_pie(par, nota)
+        d.seguir(par, h["enunciado"][i:])
+    else:
+        par = d.p(h["enunciado"], after=40 if h["salvedad"] else None, recuadro="hallazgo")
     d.nota_pie(par, pie_hallazgo(h))
     if h["salvedad"]:
         d.p((h["salvedad"], {"i": True}), size=20)
@@ -297,8 +635,11 @@ def leyenda_confianza():
 def preparar(C):
     """Conteos y tablas que usan las secciones descriptivas, la revisión de evidencia y los anexos."""
     g = C["grd"]
+    # entidades de la PNIG (anexo 5, con las precisiones de la DGIGND) y las que se sumaron al aprobar su protocolo
+    por_prot = insumo("estado_servicios.yaml").get("responsables_por_protocolo") or {}
     entidades = {("MIMP" if x.strip().startswith("MIMP") else x.strip())
-                 for v in g["Entidad u órgano responsable"] for x in str(v).split(";")}
+                 for v in g["Entidad u órgano responsable"] for x in str(v).split(";")} - set(por_prot)
+    n_mimp = int(g["Entidad u órgano responsable"].astype(str).str.contains("MIMP").sum())
     normas = [x for v in g["Norma del protocolo"].dropna() for x in str(v).split("|") if x.strip()]
     rev_x = f"{EVAL}/04_analisis/REV_EVI_matriz_evidencia.xlsx"
     ft = pd.read_excel(rev_x, sheet_name="Flujo por tipo")
@@ -323,10 +664,10 @@ def preparar(C):
     tp = pd.read_excel(f"{EVAL}/04_analisis/REV_IND_2_calidad_fichas.xlsx", sheet_name="Tipo PEMIG")
     srv = pd.read_csv("src/formulario_fie03/datos/servicios.csv", dtype=str).fillna("")
     vig_op = srv.assign(n=srv.indicadores.str.count(r"ISS\.")).groupby("op").n.sum()
-    # alineamiento con la Ley N.° 32535 y los compromisos internacionales (mismas columnas que la figura)
+    # alineamiento con los instrumentos internacionales vinculantes (mismas columnas que la figura; observación de
+    # la DGIGND del 2026-11-25: sin las recomendaciones ni las agendas no vinculantes, ni la Ley N.° 32535)
     m4 = pd.read_excel(MAC, sheet_name="REV_ALI.4 Por objetivo").set_index("OP")
-    cols4 = ["Ley N.° 32535", "CEDAW", "Observaciones finales del Comité CEDAW (2022)", "Convención de Belém do Pará",
-             "Plataforma de Acción de Beijing", "ODS 5 (Agenda 2030)", "Estrategia de Montevideo"]
+    cols4 = [c for c, _ in FIGI.VINCULANTES]
     tipos4 = pd.Series([FIGI._tipo_corresp(m4.loc[o, c]) for o in m4.index for c in cols4])
     # montos reportados que coinciden con una estructura del MEF (mismo filtro que rev_doc_estado_servicios.py; desde la
     # ronda 33, todo el periodo 2019–2025, ADR-011)
@@ -338,7 +679,7 @@ def preparar(C):
                                                   "Unidad ejecutora y actividad", "Producto"))
             & ~cv["Observación"].fillna("").str.contains("casual")]
     base = pd.read_excel(PSI, sheet_name="Base REV_IND.1")
-    return {"n_entidades": len(entidades), "n_protocolos": len(normas), "n_corpus": len(pd.read_csv(INVENTARIO)),
+    return {"n_entidades": len(entidades), "por_prot": por_prot, "n_mimp": n_mimp, "n_protocolos": len(normas), "n_corpus": len(pd.read_csv(INVENTARIO)),
             "rev": rev, "obj": obj, "tip": tip, "mt": mt, "me": me, "ref": ref, "resumen_res": resumen_res,
             "montos": cv, "base_ind": base, "mod": mod, "vinculo": vinculo, "tp": tp, "vig_op": vig_op,
             "int4": tipos4.value_counts().to_dict(), "int4_n": len(tipos4)}
@@ -364,9 +705,10 @@ def tabla_departamental(d, C):
             leyenda="Brechas por departamento: confiabilidad, brecha en 2025 y cambio desde 2019",
             rastro=f"{DEP_LIBRO}, hoja «Resumen por indicador»",
             fuente=f"Fuente: INEI (2026), microdatos de la {lista_es(sorted(r.Encuesta.unique()))}. Elaboración propia.",
-            nota="Confiables: departamentos en los que las estimaciones de mujeres y de hombres tienen un coeficiente "
+            nota="Ámbitos: los 24 departamentos, con Lima Metropolitana y Región Lima por separado, y el Callao. "
+                 "Confiables: ámbitos en los que las estimaciones de mujeres y de hombres tienen un coeficiente "
                  "de variación de 15 % o menos; la significancia de la brecha se prueba con su propio error estándar. "
-                 "Desventaja de las mujeres: departamentos con brecha significativa al 95 % en el último año. Cambio: "
+                 "Desventaja de las mujeres: ámbitos con brecha significativa al 95 % en el último año. Cambio: "
                  "2019 frente a 2025, o los años más cercanos con datos; el análisis es exploratorio. Propietarios de "
                  "alguna parcela y propietarios con título (ENA): comparación indicativa, porque la ENA cambió el capítulo "
                  "de parcelas en 2023. En los indicadores de la ENDES, que solo encuesta a mujeres, el cambio es mejora o "
@@ -377,6 +719,8 @@ def tabla_departamental(d, C):
 # nombre completo de cada indicador mapeado (ronda 35, pedido del usuario), tomado de las definiciones de los scripts
 # d1_brechas_*.py; el resumen departamental usa nombres cortos
 NOMBRE_INDICADOR = insumo("nombres_indicadores.yaml")
+NOMBRE_ENTIDAD = {"PROMPERU": "la Comisión de Promoción del Perú para la Exportación y el Turismo (PROMPERÚ)",
+                  "FONDEPES": "el FONDEPES"}
 
 
 def frase_mapa(x):
@@ -388,23 +732,23 @@ def frase_mapa(x):
     v = lambda k: int(x[k]) if pd.notna(x.get(k)) else 0
     comp = str(x["Años comparados"])
     if "–" not in comp:       # una sola medición departamental: no hay comparación en el tiempo
-        return (f"La estimación de la brecha en «{nombre}» es confiable en {conf} de los {tot} departamentos. Solo "
+        return (f"La estimación de la brecha en «{nombre}» es confiable en {conf} de los {tot} ámbitos. Solo "
                 f"hay medición departamental de {comp}, de modo que no se compara en el tiempo; en ese año, el valor es "
                 f"significativamente mayor en los hombres en {v('Brecha significativa, mayor en hombres')} "
-                f"departamentos y en las mujeres en {v('Brecha significativa, mayor en mujeres')}, y la diferencia no "
+                f"ámbitos y en las mujeres en {v('Brecha significativa, mayor en mujeres')}, y la diferencia no "
                 f"es significativa en {v('Brecha no significativa')}.")
     a0, a1 = comp.split("–")
     azar = (f" (por azar se esperarían {fmt_num(x['Esperados por azar (5 %)'], 1)} cambios significativos; el "
             f"análisis es exploratorio y la falta de significancia no prueba que no haya cambio)")
     if nivel:
-        return (f"La estimación de «{nombre}» es confiable en {conf} de los {tot} departamentos; entre {a0} y {a1}, el "
+        return (f"La estimación de «{nombre}» es confiable en {conf} de los {tot} ámbitos; entre {a0} y {a1}, el "
                 f"indicador mejoró de forma significativa en {v('Cambio: mejora')}, se mantuvo sin cambio "
                 f"significativo en {v('Cambio: sin cambio significativo')} y empeoró en {v('Cambio: empeora')}"
                 f"{azar}.")
-    return (f"La estimación de la brecha en «{nombre}» es confiable en {conf} de los {tot} departamentos. En {a1}, la "
+    return (f"La estimación de la brecha en «{nombre}» es confiable en {conf} de los {tot} ámbitos. En {a1}, la "
             f"brecha es significativa en desventaja de las mujeres en "
             f"{v('Brecha significativa en desventaja de las mujeres')} "
-            f"{S.pl(v('Brecha significativa en desventaja de las mujeres'), 'departamento', 'departamentos')}; entre {a0} y {a1} se redujo en "
+            f"{S.pl(v('Brecha significativa en desventaja de las mujeres'), 'ámbito', 'ámbitos')}; entre {a0} y {a1} se redujo en "
             f"{v('Cambio: se reduce')}, se mantuvo sin cambio significativo en {v('Cambio: sin cambio significativo')} "
             f"y se amplió en {v('Cambio: se amplía')}{azar}.")
 
@@ -437,6 +781,40 @@ def figura_brecha(d, F, clave, ancho=16.0, alt=None):
 def fig(d, FI, clave, ancho=16.0, alt=None, nota=None):
     r = FI.loc[clave]
     d.figura(r.archivo, r.titulo, fuente=r.fuente, ancho_cm=ancho, rastro=r.rastro, alt=alt, nota=nota)
+
+
+# Notas al pie de la revisión de evidencia (observación de la DGIGND del 25-11-2026, comentarios 1545 y 1546)
+NOTA_LEY_TIPO = {
+    "T12": "La Sexta Disposición Complementaria Final de la Ley N.° 32535 dispone que el Ministerio de Educación "
+           "emita lineamientos para la educación sexual con base científica, biológica y ética, que se incorporan en "
+           "la actualización del Currículo Nacional de la Educación Básica y en los currículos regionales, «eliminando "
+           "toda referencia a la educación sexual integral (ESI)». Este numeral analiza el tipo de intervención tal como "
+           "lo previó la PNIG durante el periodo evaluado.",
+}
+NOTA_PERTINENCIA = ("La pertinencia indica si los estudios miden el resultado que la PNIG esperaba del tipo de "
+                    "intervención (numeral 2.4); no se refiere a su vigencia normativa.")
+# Explicación de la DGIGND sobre los servicios que no se implementaron (revisión del 25-11-2026), atribuida a ella
+EXPLICACION_DGIGND = {
+    "5.2.1": "Según la DGIGND, el servicio pretendió intervenir en el sector privado, pero los limitados recursos y "
+             "las prioridades de la DTEG no permitieron su diseño ni su funcionamiento (revisión de la DGIGND del "
+             "25-11-2026).",
+    "6.4.1": "Según la DGIGND, el servicio se concibió para intervenir en la población de forma directa y "
+             "descentralizada, pero las gestiones que asumieron la DGFC durante la vigencia de la PNIG tuvieron "
+             "visiones diferentes sobre su funcionamiento y se sumaron otras prioridades, por lo que no llegó a "
+             "concretarse. De ahí la importancia de que cada servicio cuente con un protocolo o documento equivalente "
+             "que establezca con claridad su modelo operacional, para que su funcionamiento se sustente en el "
+             "objetivo que le dio origen y no dependa de la gestión de turno (revisión de la DGIGND del 25-11-2026).",
+}
+def millones_soles(v):
+    """Monto en millones de soles con dos decimales, también por debajo del millón (estilo del informe)."""
+    return f"{fmt_num(v / 1e6, 2)} millones de soles"
+
+
+LETRAS = ("cero", "una", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once",
+          "doce", "trece", "catorce", "quince")
+NP = len(S.PREGUNTAS)
+NP_D = sum(1 for q in S.PREGUNTAS if q.startswith("D"))
+NP_TXT, NP_D_TXT, NP_I_TXT = LETRAS[NP], LETRAS[NP_D], LETRAS[NP - NP_D]
 
 
 def _listas(C):
@@ -490,7 +868,7 @@ def _listas(C):
         "Una política que agrega servicios de muchas entidades necesita, desde su aprobación, protocolos e indicadores "
         "por servicio; sin ellos, más de la mitad de los servicios no pudo seguirse.",
         "Las metas fijadas sin línea de base ni fuente asegurada produjeron fallas de planeación y años sin dato.",
-        "La rectoría formal (sesiones y recomendaciones de la CONAIG) no bastó para que las entidades adoptaran las "
+        "La conducción formal (sesiones y recomendaciones de la CONAIG) no bastó para que las entidades adoptaran las "
         "recomendaciones de gobernanza ni aprobaran sus protocolos: con baja asistencia de los titulares, los avances "
         "dependieron de coordinaciones de alto nivel caso por caso.",
         "Un plan de implementación sin seguimiento propio no ordena la implementación: el PEMIG sirvió para exigir "
@@ -499,30 +877,27 @@ def _listas(C):
         "indicadores medibles, el seguimiento no puede valorar el aporte de los servicios a la Política.",
         "Las capacidades en género se pierden con la rotación de personal si no se institucionalizan en perfiles, "
         "formación y asistencia técnica continua.",
+        "Un lineamiento sin servicio queda fuera del seguimiento: la guía del CEPLAN lo admite, pero sin una entidad "
+        "responsable y un medio de verificación su avance no puede valorarse.",
     )
-    temas = ("retomar en el diagnóstico las brechas que persisten, en especial la carga de trabajo no remunerado, "
-             "la participación laboral y los ingresos de las mujeres;",
-             "dar a cada servicio de la nueva política causa, protocolo e indicadores de cobertura y calidad con "
-             "línea de base, desagregación y fuente financiada;",
+    temas = ("retomar en el diagnóstico las brechas que no se cerraron, en especial la participación laboral y los "
+             "ingresos de las mujeres;",
+             "dar a cada servicio causa, protocolo e indicadores de cobertura y calidad con línea de base, "
+             "desagregación y fuente financiada;",
              "resolver las duplicidades con otras políticas nacionales y explicitar el alineamiento con la PGG "
              "2026–2031;",
-             "definir, antes de aprobar la nueva política, el destino de los protocolos que quedaron en trámite y de "
-             "los servicios que no se implementaron;",
-             "conservar la documentación de seguimiento de la PNIG para la formulación y el seguimiento de la nueva "
-             "política.",)
+             "identificar en la estructura presupuestal el gasto de cada servicio y de su conducción;",
+             "conservar la documentación de seguimiento de la PNIG para la formulación y el seguimiento de las "
+             "políticas públicas.",)
     return limitaciones, lecciones, temas
 
 
 def recomendaciones(C, nombre_serv):
     """Matriz de recomendaciones (CEPLAN, Tabla 4). Plano: equipo evaluador, validada por el usuario (2026-11-06)."""
     impl = "; ".join(f"{c} ({nombre_serv[c]})" for c in C["serv_impl_cod"])
-    noimpl = "; ".join(f"{c} ({nombre_serv[c]})" for c in C["serv_noimpl_cod"])
-    noimpl_txt = (f"del servicio de la PNIG que no se implementó ({noimpl})" if len(C["serv_noimpl_cod"]) == 1 else
-                  f"de los servicios de la PNIG que no se implementaron ({noimpl})")
     return [
-        ["Diseño: temas vigentes", "Retomar en el diagnóstico de la nueva política las brechas que persisten: la "
-         "carga de trabajo no remunerado (la única que se amplió, en una comparación indicativa), la menor "
-         "participación laboral y los menores ingresos de las mujeres, la violencia de pareja, la demanda insatisfecha "
+        ["Diseño: temas vigentes", "Retomar en el diagnóstico de la nueva política las brechas que no se cerraron: "
+         "la menor participación laboral y los menores ingresos de las mujeres, la violencia de pareja, la demanda insatisfecha "
          "de planificación familiar y la tolerancia social a la violencia, que es mayor entre los hombres.", "DGIGND",
          "Antes de la aprobación de la nueva política", "D1, D2, I2"],
         ["Diseño: enfoques", "Operacionalizar en la nueva política los enfoques que la PNIG solo mencionó o no incorporó "
@@ -531,7 +906,7 @@ def recomendaciones(C, nombre_serv):
         ["Diseño: coherencia", "Asegurar que cada lineamiento de la nueva política tenga al menos un servicio y que cada "
          "servicio tenga causa asociada en el modelo, protocolo e indicadores de cobertura y de calidad.",
          "DGIGND, con la OGPPM", "Antes de la aprobación de la nueva política", "D3, I1"],
-        ["Diseño: evidencia", "Priorizar los servicios de tipos con evidencia sólida y, para los de evidencia limitada "
+        ["Diseño: evidencia", "De ser relevante, priorizar los servicios de tipos con evidencia abundante y, para los de evidencia escasa "
          "(hostigamiento sexual laboral, tratamiento de agresores sexuales, estadísticas de género), prever una "
          "evaluación con medición desde su diseño, sin condicionar su continuidad cuando atienden obligaciones "
          "institucionales o necesidades de la población; en las estadísticas y los estudios, valorar también su aporte "
@@ -547,8 +922,8 @@ def recomendaciones(C, nombre_serv):
          "conteo sin perder la contribución de cada política, en coordinación con el CEPLAN y los rectores de esas "
          "políticas.", "DGIGND, con la OGPPM",
          "Antes de la aprobación de la nueva política", "D4, I4"],
-        ["Diseño: alineamiento", f"Explicitar el alineamiento de la nueva política con la PGG 2026–2031 y el PESEM "
-         f"2024–2030, en particular en los ámbitos de {lista_es(C['pgg127_sin_op'])}.", "DGIGND, con la OGPPM",
+        ["Diseño: alineamiento", "Explicitar el alineamiento de la nueva política con la PGG 2026–2031 y el PESEM "
+         "2024–2030.", "DGIGND, con la OGPPM",
          "Antes de la aprobación de la nueva política", "D4"],
         ["Seguimiento y evaluación: indicadores", "Elaborar las fichas de la nueva política con línea de base, "
          "desagregación por territorio y grupo, sentido coherente y fuente con financiamiento asegurado y comparable en "
@@ -556,6 +931,11 @@ def recomendaciones(C, nombre_serv):
          "medir la situación futura deseada con los mismos indicadores de los OP, y modificar los indicadores solo con "
          "el procedimiento formal de la Guía de Políticas Nacionales.",
          "DGIGND, OGPPM y OGMEPGD", "Antes de la aprobación de la nueva política y en cada modificación de fichas", "D5, I2"],
+        ["Seguimiento y evaluación: lineamientos sin servicio", "Cuando un lineamiento de la nueva política no tenga "
+         "servicio, definir desde su aprobación la entidad responsable, las acciones normativas o de gestión con que se "
+         "cumplirá y su medio de verificación, y proponer al CEPLAN que la Guía de Políticas Nacionales precise cómo "
+         "se sigue el avance de esos lineamientos.", "DGIGND, con la OGPPM y la OGMEPGD",
+         "Antes de la aprobación de la nueva política", "D3, I1"],
         # ronda 36 (pedido del usuario): los servicios implementados van en una nota al pie, no en la celda
         ["Implementación: componentes a preservar", [
             ("Incorporar en la nueva política, con sus protocolos y previa verificación de su necesidad y su "
@@ -564,36 +944,25 @@ def recomendaciones(C, nombre_serv):
             ". Según la OGAJ, sus contenidos compatibles con la Ley N.° 32535 siguen ejecutándose con sustento directo "
             "en ella (MIMP, 2026e). Incorporar lo principal de cada protocolo en la ficha de servicio, para que el "
             "servicio no cambie con cada "
-            "gestión, y ajustar los que el nuevo marco conceptual obliga a redefinir, como los vinculados a la educación "
-            "sexual y a la salud integral."], "DGIGND", "Antes de la aprobación de la nueva política", "I1, D7"],
-        ["Implementación: transición", f"Definir, antes de aprobar la nueva política, el destino de los protocolos que "
-         f"quedaron en trámite al perder vigencia la PNIG y {noimpl_txt}, teniendo en cuenta que los protocolos aprobados conservan su vigencia y se leen "
-         f"conforme a la Ley N.° 32535 (MIMP, 2026e), y comunicarlo a las entidades que tenían esos servicios a su cargo.", "DGIGND",
-         "Antes de la aprobación de la nueva política", "I1, I5"],
+            "gestión, y ajustar los que la Ley N.° 32535 obliga a redefinir, como los vinculados a la educación sexual "
+            "integral (Sexta Disposición Complementaria Final)."], "DGIGND", "Antes de la aprobación de la nueva política", "I1"],
         ["Implementación: transición normativa", "Usar la matriz de incompatibilidades de la DPIGND como insumo del "
          "diseño de la nueva política y de la continuidad de los servicios; informar al CEPLAN el criterio de la OGAJ "
-         "sobre la pérdida de vigencia de la PNIG, como recomienda esa oficina (MIMP, 2026e); comunicar a las entidades "
-         "qué contenidos siguen ejecutándose y cuáles perdieron vigencia, y comunicar la derogación tácita de los "
+         "sobre la pérdida de vigencia de la PNIG, como recomienda esa oficina (MIMP, 2026e), y comunicar la derogación "
+         "tácita de los "
          "decretos al Ministerio de Justicia y Derechos Humanos y al Congreso, conforme a la Ley N.° 31772 "
          "(MIMP, 2026g).", "DGIGND, con la OGPPM y la OGAJ",
-         "Informe al CEPLAN y comunicación a las entidades: de inmediato; Ley N.° 31772: hasta el 31 de diciembre de "
-         "2026; matriz: antes de la aprobación de la nueva política", "D7, I5"],
+         "Informe al CEPLAN: de inmediato; Ley N.° 31772: hasta el 31 de diciembre de "
+         "2026; matriz: antes de la aprobación de la nueva política", "I5"],
         ["Implementación: asignación de recursos", "Identificar en la estructura presupuestal (meta, actividad o "
          "producto) el gasto de cada servicio de la nueva política y de su conducción, de modo que su asignación pueda "
          "verificarse con datos "
          "públicos, y dimensionar el equipo de la conducción a la asistencia técnica y al seguimiento que exige la "
          "nueva política.", "OGPPM, con la DGIGND y las entidades responsables", "Programación multianual siguiente",
          "I1, I3"],
-        ["Implementación: coordinación", "Prever en la nueva política el mecanismo de articulación multisectorial "
-         "que asuma las funciones de la CONAIG, cuyo objeto se agotó con la PNIG (MIMP, 2026e), con titulares o "
-         "alternos con capacidad de decisión y un seguimiento de sus acuerdos, y un mecanismo de articulación con los "
-         "gobiernos regionales y locales.",
-         "DGIGND", "Antes de la aprobación de la nueva política", "I4"],
         ["Implementación: capacidades", "Incorporar en la asistencia técnica de la nueva política medidas para retener "
          "capacidades ante la rotación de personal, como perfiles de puesto con enfoque, formación certificada y "
-         "acompañamiento continuo, y orientar a las entidades sobre la continuidad o la adecuación de sus mecanismos "
-         "para la igualdad y de sus Oficiales para la Igualdad, que desde el 25 de diciembre de 2025 no tienen mandato "
-         "reglamentario (MIMP, 2026e).", "DGIGND", "Antes del 25 de diciembre de 2026 (plazo de adecuación)", "I5"],
+         "acompañamiento continuo.", "DGIGND", "Desde la aprobación de la nueva política", "I5"],
         ["Seguimiento y evaluación: gestión del conocimiento", "Conservar la documentación de la PNIG (series 2019–2025, "
          "formularios, actas de validación, base de evidencia y matrices de esta evaluación) en un archivo accesible "
          "para la formulación y el seguimiento de la nueva política.", "OGMEPGD",
@@ -692,7 +1061,7 @@ def construir(paginas=None):
     for _, r in base.iterrows():
         t = re.sub(r"\s+", " ", str(r["Indicador"])).strip().rstrip(".")
         nombre_ind[r["Código"]] = t[0].lower() + t[1:]
-    excluir = ("D.S.", "R.M.", "IC", "CV", "OP", "IOP", "ISS", "RS", "RC", "SFD", "LIO", "ODS", "PIA", "PIM", "ROF",
+    excluir = ("IC", "CV", "OP", "IOP", "ISS", "RS", "RC", "SFD", "LIO", "ODS", "PIA", "PIM", "ROF",
                "POI", "PEI", "RPCD", "ERM")
     # en la primera mención, el nombre sin la precisión entre paréntesis de la lista de abreviaturas («(MIMP)»)
     siglas = {k: re.sub(r"\s*\([^)]*\)$", "", v) for k, v in R.ABREVIATURAS.items() if k not in excluir}
@@ -703,8 +1072,9 @@ def construir(paginas=None):
     cs, dev = C["cond_suma"], C["cond_dev"]
     est25 = C["op_est25"].set_index("Código")
     sfd = C["sfd"]
-    d = Informe(N, pie="Informe de evaluación de cierre · PNIG 2019–2025",   # pie del usuario (2026-11-18)
-                titulo_doc=f"Informe de evaluación de cierre de la PNIG (2019–2025), {VERSION.lower()}", informe=True)
+    # pie del usuario (2026-11-18), sin «de cierre» por recomendación de la DGIGND (ADR-020)
+    d = Informe(N, pie="Informe de evaluación · PNIG 2019–2025",
+                titulo_doc=f"Informe de evaluación de la PNIG (2019–2025), {VERSION.lower()}", informe=True)
 
     # ------------------------------------------------------------------ portada (sección sin encabezado ni pie)
     portada(d)
@@ -741,43 +1111,49 @@ def construir(paginas=None):
     confs = pd.Series([h["confianza"] for h in H.values()]).value_counts()
     insuf = [p for p in S.PREGUNTAS if V[p][0] == "Insuficiente"]
     noimpl = C["serv_noimpl"]
+    cs_sec = S.cumplimiento_sector(C)
     d.h1("Resumen ejecutivo")
-    d.p(f"La Política Nacional de Igualdad de Género (PNIG), aprobada en abril de 2019 con el D.S. N.° 008-2019-MIMP, "
+    d.p(f"La Política Nacional de Igualdad de Género (PNIG), aprobada en abril de 2019 con el Decreto Supremo N.° 008-2019-MIMP, "
         f"abordó como problema público la discriminación estructural contra las mujeres. Su modelo identificaba tres "
         f"causas (patrones socioculturales que privilegian lo masculino sobre lo femenino, la asignación desigual de "
         f"roles productivos y reproductivos, y normas y cultura institucional que refuerzan la subordinación de las "
         f"mujeres) y cuatro efectos sobre sus derechos a una vida libre de violencia, a la salud sexual y "
         f"reproductiva, a participar en la toma de decisiones y a los derechos económicos y sociales. Para "
         f"enfrentarlos, la Política se organizó en seis objetivos prioritarios, {C['lin_total']} lineamientos y {n} "
-        f"servicios a cargo de {P['n_entidades']} entidades de los tres niveles de gobierno, que el Plan Estratégico "
+        f"servicios a cargo de {P['n_entidades']} entidades de los tres niveles de gobierno (y "
+        f"{len(P['por_prot'])} más que asumieron responsabilidad al aprobar sus protocolos), que el Plan Estratégico "
         f"Multisectorial de Igualdad de Género (PEMIG) ordenó desde 2020. La Ley N.° 32535, publicada en diciembre de "
         f"2025, dispuso sustituirla por una nueva política con el enfoque de igualdad de oportunidades entre mujeres y "
-        f"hombres, y la Oficina General de Asesoría Jurídica del MIMP concluyó en noviembre de 2026 que la PNIG perdió "
-        f"vigencia el 25 de diciembre de 2025, por incompatibilidad de su objeto con esa ley (MIMP, 2026e).")
-    d.p("Este informe presenta la evaluación de cierre de la PNIG, de su diseño y de su implementación, desde su "
-        "aprobación hasta el 31 de diciembre de 2025, último año de su vigencia. Se hace porque, conforme a la Guía de "
-        "seguimiento y evaluación del CEPLAN, una política que se reemplaza debe evaluarse al cierre: para valorar lo que "
-        "logró en todo su periodo y para que sus recomendaciones retroalimenten la formulación de la política que la "
-        "reemplaza. La evidencia se recibió hasta noviembre de 2026; lo ocurrido en 2026 se presenta como contexto de "
-        "la transición, separado del periodo evaluado. La "
-        "evaluación responde doce preguntas, siete de diseño y cinco de implementación, ordenadas en seis criterios: "
-        "pertinencia, coherencia, eficacia, eficiencia (con alcance acotado a la conducción), implementación y "
-        "sostenibilidad.")
-    d.p(f"El enfoque es mixto y no pidió información nueva a las entidades. Combina seis instrumentos: una revisión "
-        f"documental de {P['n_corpus']} documentos, que determina el estado de implementación de cada servicio en todo "
-        f"el periodo; entrevistas a profesionales de los tres órganos del MIMP que condujeron la Política o intervinieron "
+        f"hombres, y la Oficina General de Asesoría Jurídica del MIMP concluyó en noviembre de 2026 que la PNIG "
+        f"perdió vigencia el 25 de diciembre de 2025, por incompatibilidad de su objeto con dicha ley (MIMP, 2026e).")
+    d.p(f"Este informe presenta la evaluación de la PNIG, de su diseño y de su implementación, desde su "
+        f"aprobación hasta el 31 de diciembre de 2025, último año de su vigencia. Se hace para identificar lo que logró "
+        f"en todo su periodo y para que sus recomendaciones retroalimenten, a manera de lecciones aprendidas, la "
+        f"formulación de las políticas públicas. La evaluación responde a {NP_TXT} preguntas, {NP_D_TXT} de diseño y "
+        f"{NP_I_TXT} de implementación, ordenadas en seis criterios: pertinencia, coherencia, eficacia, eficiencia "
+        f"(con alcance acotado a la conducción), implementación y sostenibilidad.")
+    d.p(f"El enfoque es mixto. Combina seis instrumentos: una revisión documental de {P['n_corpus']} documentos, que "
+        f"determina el estado de implementación de cada servicio en todo el periodo evaluado; entrevistas a profesionales de los tres órganos del MIMP que condujeron la Política o intervinieron "
         f"en su seguimiento; el análisis de lo que las entidades reportaron entre 2019 y 2025 en los reportes de "
-        f"seguimiento y de cumplimiento, en los informes anuales de la Ley de Igualdad de Oportunidades y en el "
-        f"formulario de seguimiento de la OMEP; el análisis de la coherencia interna y del alineamiento con "
+        f"seguimiento y de cumplimiento, en los informes anuales de la Ley N.° 28983, Ley de Igualdad de "
+        f"Oportunidades entre Mujeres y Hombres, y en el formulario de seguimiento de la OMEP; el análisis de la coherencia interna y del alineamiento con "
         f"el planeamiento nacional, otras políticas y los compromisos internacionales; la revisión de los indicadores y "
         f"de los recursos, con los microdatos de las encuestas del INEI y los datos abiertos del gasto del MEF, y una "
-        f"revisión rápida de {C['rev_fuentes']} estudios sobre la eficacia de los tipos de servicio. Cada hallazgo "
+        f"revisión de {C['rev_fuentes']} estudios sobre la eficacia de los tipos de servicio. Cada hallazgo "
         f"contrasta fuentes, métodos y actores, y su nivel de confianza depende de cuántas fuentes independientes lo "
         f"respaldan.")
-    d.p(f"En el diseño, la cadena causal fue coherente: {C['lin_total'] - len(C['lin_sin_serv'])} de "
-        f"{C['lin_total']} lineamientos tuvieron servicio y la evidencia respalda de forma sólida {C['rev_sólida']} de "
-        f"los {C['rev_tipos']} tipos de servicio. El diagnóstico conserva vigencia: las {C['brechas_n']} brechas entre "
-        f"mujeres y hombres que describía persisten; {len(C['brechas_reduce'])} se redujeron desde 2019, "
+    par_diseno = d.p(f"En el diseño, la cadena causal fue coherente: {C['lin_total'] - len(C['lin_sin_serv'])} de "
+                     f"{C['lin_total']} lineamientos tuvieron servicio. Los servicios se agruparon en "
+                     f"{C['rev_tipos']} tipos de intervención, según lo que entregan y la causa o el efecto del problema "
+                     f"público que atienden")
+    d.nota_pie(par_diseno, nota_tipos(P["tip"]))
+    abund = rangos_evi()["Abundante"]
+    d.seguir(par_diseno,
+        f", y para {C['rev_abundante']} de ellos la revisión encontró evidencia abundante, es decir, {abund}, a razón "
+        f"de {PESOS_EVI['Revisión sistemática']:g} por cada revisión sistemática y {PESOS_EVI['Experimental']:g} por "
+        f"cada evaluación experimental o cuasiexperimental de contextos comparables. "
+        f"Respecto del diagnóstico de las {C['brechas_n']} brechas entre "
+        f"mujeres y hombres que se describían: {len(C['brechas_reduce'])} se redujeron desde 2019, "
         f"{len(C['brechas_sincambio'])} no cambiaron de forma significativa y "
         f"{len(C['brechas_amplia'])} {S.pl(len(C['brechas_amplia']), 'se amplió', 'se ampliaron')} "
         f"({lista_es(C['brechas_amplia'])}, en una "
@@ -785,29 +1161,43 @@ def construir(paginas=None):
         f"principal está en la medición: {C['serv_sin_ind_vig']} de los {n} servicios no tuvieron indicador aprobado, "
         f"{C['ficha_lb_nc']} de {C['fichas_total']} fichas de indicador carecían de línea de base y ninguna preveía "
         f"desagregación. De los siete enfoques transversales, solo el de género se operacionalizó con amplitud. El "
-        f"alineamiento con las Políticas de Estado, el PEDN y los compromisos internacionales fue alto en el periodo, "
-        f"pero se debilita con la PGG 2026–2031, que no corresponde a {lista_es(C['pgg127_sin_op'])}, y la Política "
-        f"compartía {C['hor_dup']} duplicidades con otras políticas nacionales.")
-    d.p(f"En la implementación, de los {n} servicios, {C['serv_impl']} estuvieron implementados, {C['serv_parc']} lo estuvieron "
-        f"parcialmente y {noimpl} {S.pl(noimpl, 'no se implementó', 'no se implementaron')}; solo "
-        f"{C['serv_prot_si']} contaron con protocolo aprobado, que fue el componente que más separó a los servicios "
-        f"implementados de los parciales. Las entidades atribuyeron las dificultades sobre todo al presupuesto, al "
-        f"contexto externo y al personal. La conducción ejecutó casi todo lo que se le asignó, pero su devengado bajó "
-        f"de {monto(cs[2022])} en 2022 a {monto(cs[2024])} en 2024 antes de recuperarse en 2025, y la "
-        f"DGIGND considera que no contó con los recursos necesarios. Para la DGIGND, la CONAIG fue el único mecanismo "
-        f"de articulación efectivo, aunque con baja asistencia de los titulares y baja adopción de sus recomendaciones; el PEMIG no "
-        f"tuvo seguimiento propio. En los resultados, {C['op_mejora']} de los {C['op_ind']} indicadores de los "
-        f"objetivos prioritarios mejoraron frente a su línea de base; el reporte oficial no tuvo valor 2025 para "
+        f"alineamiento con las Políticas de Estado, el PEDN y los compromisos internacionales fue alto en el periodo, y la Política compartía {C['hor_dup']} duplicidades "
+        f"con otras políticas nacionales.")
+    par_serv = d.p(f"Respecto de los {n} servicios, {C['serv_impl']} fueron implementados, {C['serv_parc']} fueron "
+                   f"parcialmente implementados y {noimpl} {S.pl(noimpl, 'no se implementó', 'no se implementaron')}; solo "
+                   f"{C['serv_prot_si']} contaron con protocolo aprobado, el componente que más separó a los servicios "
+                   f"implementados de los parcialmente implementados")
+    # nota al pie que insertó la DGIGND (revisión del 25-11-2026), con la precisión de la ejecución reciente
+    d.nota_pie(par_serv, "La implementación se define por el cumplimiento de al menos 2 de 3 criterios establecidos para "
+                         "la evaluación (protocolo aprobado, recursos identificables e indicador con valor reportado), "
+                         "con ejecución reportada en 2024 o 2025 (numeral 2.4).")
+    d.seguir(par_serv,
+        f". Las entidades atribuyeron las dificultades sobre todo al "
+        f"presupuesto, al contexto externo, como la pandemia, y al personal, por su cantidad, su rotación y su perfil. La DPIGND, que condujo la Política desde 2023 con meta "
+        f"propia, devengó entre {millones_soles(min(C['dpignd_dev'].values()))} y {millones_soles(max(C['dpignd_dev'].values()))} "
+        f"por año, casi todo su presupuesto; hasta 2022, el gasto de la conducción no puede separarse de la meta de "
+        f"la DGIGND, y la DGIGND considera que no contó con los recursos necesarios. Para la "
+        f"DGIGND, la CONAIG fue el único mecanismo de articulación efectivo y tuvo una participación "
+        f"óptima de representantes, aunque en la mayoría de sus sesiones participaron los representantes alternos y "
+        f"no los titulares, y sus recomendaciones tuvieron baja implementación; el PEMIG no tuvo seguimiento propio. "
+        f"En los resultados, {C['op_mejora']} de los {C['op_ind']} indicadores de los objetivos prioritarios "
+        f"mejoraron frente a su línea de base; el reporte oficial no tuvo valor en el año 2025 para "
         f"{C['op_sinvalor_2025']} de ellos, y esta evaluación estimó o recalculó {len(est25)} con la ENDES, la ENAHO y "
-        f"registros electorales ({niveles_est}, frente a su meta). Al ritmo observado, de las metas de la situación "
-        f"futura deseada que pueden evaluarse, solo la de embarazo adolescente se alcanzaría al 2030.")
-    d.p(f"En conjunto, ninguna de las doce preguntas alcanza una valoración satisfactoria: {vv.get('Parcial', 0)} son "
+        f"registros electorales ({niveles_est}, frente a su meta). Por sector, {len(cs_sec['todos'])} de los "
+        f"{cs_sec['n_sec']} sectores u organismos con indicadores de servicio tuvieron todos sus indicadores con nivel "
+        f"de avance en 2025, mientras que {lista_es([S.con_articulo(x) for x in cs_sec['sin_valor'] if x != 'MIMP'])} "
+        f"dejaron indicadores sin valor y {cs_sec['n_sin_ind']} sectores u organismos con servicios a cargo no tuvieron "
+        f"ningún indicador aprobado. De las {len(sfd)} metas de la situación futura "
+        f"deseada, {int(sfd.Alcanzabilidad.isin(['Probable', 'Improbable']).sum())} pueden evaluarse y, al ritmo "
+        f"observado, solo la de embarazo adolescente se habría alcanzado al 2030.")
+    d.p(f"En conjunto, ninguna de las {NP_TXT} preguntas de evaluación alcanza una valoración satisfactoria: {vv.get('Parcial', 0)} son "
         f"parciales y {vv.get('Insuficiente', 0)} {S.pl(vv.get('Insuficiente', 0), 'insuficiente', 'insuficientes')} "
-        f"({lista_es(insuf)}, calidad de los indicadores), con {confs.get('Sólido', 0)} de los {len(H)} hallazgos de "
-        f"confianza sólida. El desempeño de la PNIG en 2019–2025 fue parcial: su diseño fue en general coherente y "
+        f"({lista_es(insuf)}, calidad de los indicadores), y {confs.get('Sólido', 0)} de los {len(H)} hallazgos son "
+        f"sólidos, es decir, los sostienen dos o más fuentes de origen independiente. El desempeño de la PNIG en 2019–2025 fue parcial: su diseño fue en general coherente y "
         f"respaldado por evidencia, pero su sistema de medición no permitió valorar el cumplimiento de la mayoría de "
-        f"los objetivos, la implementación de los servicios quedó incompleta y las brechas que la motivaron persisten. "
-        f"Como la PNIG perdió vigencia por derogación tácita y la Ley N.° 32535 dispuso su sustitución, las recomendaciones se dirigen a la nueva política: "
+        f"los objetivos, la implementación de los servicios quedó incompleta y las brechas que la motivaron no se "
+        f"cerraron. Como la PNIG perdió vigencia por derogación tácita, las recomendaciones no se dirigen a ella, sino, "
+        f"a manera de lecciones aprendidas, a la formulación de las políticas públicas: "
         f"{TEMAS[0].rstrip(';')}; {TEMAS[1].rstrip(';')}; {TEMAS[2].rstrip(';')}; {TEMAS[3].rstrip(';')}, y "
         f"{TEMAS[4].rstrip('.')}.")
 
@@ -824,7 +1214,7 @@ def construir(paginas=None):
 
     # ------------------------------------------------------------------ 6. conclusiones
     d.h1("6. Conclusiones")
-    d.p("Las conclusiones responden, una por una, las doce preguntas de evaluación. La tabla siguiente reúne, para cada "
+    d.p(f"Las conclusiones responden, una por una, las {NP_TXT} preguntas de evaluación. La tabla siguiente reúne, para cada "
         "pregunta, su texto, la conclusión que se desprende de sus hallazgos, su valoración con la escala del numeral "
         "2.4 y la confianza de cada hallazgo que la sostiene, con los mismos colores de la figura de valoración del "
         "numeral 2.5 y del Anexo 2.")
@@ -852,15 +1242,16 @@ def construir(paginas=None):
         f"de los {len(H)} son sólidos, {confs6.get('Con respaldo parcial', 0)} tienen respaldo parcial y "
         f"{confs6.get('Indicio', 0)} son indicios, de modo que la mayoría se apoya en dos o más fuentes "
         f"independientes. Esa lectura de conjunto es la base del juicio que sigue.")
+    conclusion_sector(d, C)
     d.h2("Juicio sobre el desempeño de la Política")
-    d.p("El juicio es de conjunto y lo formula el equipo evaluador sin ponderación numérica: ninguna de las doce "
-        "preguntas alcanza la valoración satisfactoria, la de calidad de los indicadores es insuficiente y ninguna de "
+    d.p(f"El juicio es de conjunto y lo formula el equipo evaluador sin ponderación numérica: ninguna de las "
+        f"{NP_TXT} preguntas alcanza la valoración satisfactoria, la de calidad de los indicadores es insuficiente y ninguna de "
         "las tres dimensiones que sostenían la Política (su diseño, su sistema de medición y la implementación de sus "
         "servicios) mostró un desempeño satisfactorio.")
     d.p("Con la evidencia disponible, el desempeño de la PNIG en 2019–2025 fue parcial: su diseño fue en general coherente "
         "y estuvo respaldado por evidencia, pero su sistema de medición no permitió valorar el cumplimiento de la mayoría "
         "de los objetivos al cierre, la implementación de los servicios fue incompleta y las brechas que motivaron la "
-        "Política persisten. Las entrevistas al nivel conductor confirman este juicio; la DGIGND agrega que la "
+        "Política no se cerraron. Las entrevistas al nivel conductor confirman este juicio; la DGIGND agrega que la "
         "conducción no contó con los recursos necesarios, y los tres órganos coinciden en que el PEMIG no funcionó como "
         "instrumento de articulación ni de seguimiento.")
     d.h2("Lecciones aprendidas")
@@ -874,21 +1265,26 @@ def construir(paginas=None):
         "La información que las entidades ya reportaron (formulario de seguimiento e informes LIO) permitió evaluar sin "
         "solicitarles información nueva, pero sus vacíos limitan la verificación.",
         "Los datos abiertos del MEF permiten verificar los montos reportados cuando coinciden con una estructura "
-        "presupuestal; la mayoría de los que no coinciden no explican su origen.",
+        "presupuestal; la mayoría de los que no coinciden no explican su origen. La planificación y el presupuesto de "
+        "las entidades no se diseñan considerando la necesidad de identificar el presupuesto que ejecutan los "
+        "servicios de las políticas nacionales, situación que limita evaluar el presupuesto que ellas destinan a su "
+        "provisión.",
         f"La doble codificación de los segmentos críticos ({C['dc_n']}) mostró un acuerdo aceptable en los códigos "
         f"(kappa medio por código de {fmt_num(C['dc_kappa_cod'], 2)}) y obligó a precisar el libro de códigos.",
         "Las entrevistas por videollamada se transcribieron con herramientas automáticas que confunden siglas, por lo "
         "que los pasajes dudosos se verificaron en el audio; la entrevista grupal de la DGIGND impidió distinguir "
-        "voces, y varias preguntas de la guía no llegaron a formularse.",
+        "voces, y varias preguntas de la guía no llegaron a formularse, porque las entrevistas de la OGPPM y de la "
+        "OGMEPGD duraron menos de lo previsto (34 y 25 minutos, frente a los 45 a 60 minutos de la guía).",
     ):
         d.vineta(t)
 
     # ------------------------------------------------------------------ 7. recomendaciones
     d.h1("7. Recomendaciones")
     d.p("Por tratarse de una política derogada tácitamente desde el 25 de diciembre de 2025, por incompatibilidad de "
-        "su objeto con la Ley N.° 32535 (MIMP, 2026e), las recomendaciones no se dirigen a la PNIG, sino a la "
-        "formulación de la Política Nacional de Igualdad de Oportunidades entre Mujeres y Hombres, que esa ley "
-        "dispuso en su reemplazo, y a la transición. Siguen el formato de la Tabla 4 de la Guía de seguimiento y "
+        "su objeto con la Ley N.° 32535 (MIMP, 2026e), las recomendaciones no se dirigen a la PNIG, sino, a manera de "
+        "lecciones aprendidas, a la formulación de las políticas públicas. Cuando mencionan la nueva política, aluden "
+        "a la que se formule en adelante, que según la DGIGND aborda un problema público distinto y no es "
+        "continuidad de la PNIG. Siguen el formato de la Tabla 4 de la Guía de seguimiento y "
         "evaluación y los aspectos de mejora de su Tabla 5 (CEPLAN, 2024a).")
     RR = recomendaciones(C, nombre_serv)
     d.p("La matriz siguiente presenta cada recomendación con el aspecto de mejora al que responde, la unidad de "
@@ -903,16 +1299,14 @@ def construir(paginas=None):
                  "13 de noviembre de 2026.", nombrar=False)
     asp = pd.Series([r[0].split(":")[0] for r in RR]).value_counts()
     resp = pd.Series([r[2] for r in RR])
-    d.p(f"La matriz se concentra en la formulación de la nueva política, el momento en que todavía puede orientarse su "
-        f"diseño: "
-        f"{int(asp.get('Diseño', 0))} de las {len(RR)} recomendaciones son de diseño y deben aplicarse durante la "
-        f"formulación de la nueva política, {int(asp.get('Implementación', 0))} son de implementación y "
+    d.p(f"La matriz se concentra en la formulación de las políticas, el momento en que todavía puede orientarse su "
+        f"diseño: {int(asp.get('Diseño', 0))} de las {len(RR)} recomendaciones son de diseño y deben aplicarse "
+        f"durante la formulación, {int(asp.get('Implementación', 0))} son de implementación y "
         f"{int(asp.get('Seguimiento y evaluación', 0))} de seguimiento y evaluación. La DGIGND, como órgano que condujo "
         f"la Política, participa en {int(resp.str.contains('DGIGND').sum())} de ellas, sola o con la OGPPM y la "
-        f"OGMEPGD. Varias tienen un plazo anterior a la aprobación de la nueva política, porque se refieren a "
-        f"decisiones que no pueden esperar: el destino de los protocolos que quedaron en trámite y de los servicios que "
-        f"no se implementaron, el mecanismo que asuma las funciones de la CONAIG y la conservación de la "
-        f"documentación de seguimiento.")
+        f"OGMEPGD. Una tiene un plazo propio, que no depende de la nueva política: informar al CEPLAN el criterio de "
+        f"la OGAJ y comunicar la derogación tácita de los decretos al Ministerio de Justicia y Derechos Humanos y al "
+        f"Congreso.")
 
     # ------------------------------------------------------------------ referencias y anexos
     d.h1("Referencias")
@@ -928,13 +1322,13 @@ def seccion_1(d, C, P, FI, sfd):
     d.h1("1. La Política Nacional de Igualdad de Género")
     d.h2("1.1 Antecedentes y marco normativo")
     d.p("La Ley N.° 28983, Ley de Igualdad de Oportunidades entre Mujeres y Hombres, publicada el 16 de marzo de 2007, "
-        "fue el marco legal de la Política durante el periodo evaluado. La PNIG se aprobó con el D.S. N.° "
+        "fue el marco legal de la Política durante el periodo evaluado. La PNIG se aprobó con el Decreto Supremo N.° "
         "008-2019-MIMP, publicado el 4 de abril de 2019, con una situación futura deseada al 2030. Su implementación se "
-        "ordenó con el Plan Estratégico Multisectorial de Igualdad de Género (PEMIG), aprobado por el D.S. N.° "
+        "ordenó con el Plan Estratégico Multisectorial de Igualdad de Género (PEMIG), aprobado por el Decreto Supremo N.° "
         "002-2020-MIMP (7 de marzo de 2020), que dispuso que las entidades formularan o adecuaran los protocolos de "
         "sus servicios con la asistencia técnica del MIMP, según un cronograma (MIMP, 2026b, p. 8). Los lineamientos "
-        "para elaborar esos protocolos se aprobaron con la R.M. N.° 116-2021-MIMP (21 de abril de 2021), y la "
-        "Comisión Nacional de Alto Nivel para la Igualdad de Género (CONAIG), comisión multisectorial permanente, se creó con el D.S. N.° 018-2021-MIMP (22 de julio de "
+        "para elaborar esos protocolos se aprobaron con la Resolución Ministerial N.° 116-2021-MIMP (21 de abril de 2021), y la "
+        "Comisión Nacional de Alto Nivel para la Igualdad de Género (CONAIG), comisión multisectorial permanente, se creó con el Decreto Supremo N.° 018-2021-MIMP (22 de julio de "
         "2021) "
         "para el seguimiento de la implementación. La Ley N.° 32535, publicada el 24 de diciembre de 2025 y vigente "
         "desde el día siguiente, derogó la Ley N.° 28983 (Única Disposición Complementaria Derogatoria), ordenó al MIMP "
@@ -952,27 +1346,24 @@ def seccion_1(d, C, P, FI, sfd):
         f"protocolos de los servicios, que sí se aprobaron, se analizan en el numeral 4.1), hasta que la Ley N.° 32535 "
         f"cerró el periodo "
         f"con la disposición de sustituir la Política, cuando {sin_prot} de sus {n} servicios aún no tenían protocolo "
-        "aprobado. Por ello, la evaluación toma dos referencias: la PNIG tal como se aprobó y el marco que regirá la "
-        "política que la sustituye.")
-    d.p("Tras la Ley N.° 32535, en 2026, el CEPLAN brindó asistencia técnica sobre esa disposición (CEPLAN, 2026); la "
+        "aprobado.")
+    p_con_notas(d, "Tras la Ley N.° 32535, en 2026, el CEPLAN brindó asistencia técnica sobre esa disposición (CEPLAN, 2026); la "
         "RPCD N.° 042-2026/CEPLAN/PCD (20 de junio de 2026) fijó la lista de políticas con fichas técnicas por modificar "
         "y los lineamientos para hacerlo, y en julio el MIMP comunicó al CEPLAN que la PNIG seguiría un proceso de "
         "actualización (MIMP, 2026b, 2026d). Ese criterio cambió en noviembre. En setiembre, la Oficina General de "
         "Asesoría Jurídica (OGAJ) había opinado que la PNIG seguía vigente hasta su sustitución, con su marco conceptual "
         "desplazado por la ley, y había encargado a los órganos técnicos identificar, disposición por disposición, los "
-        "contenidos incompatibles (MIMP, 2026f). Con esa identificación, la DGIGND, la DPIGND y la DTEG concluyeron el "
-        "9 de noviembre que la incompatibilidad alcanza al objeto de la Política: su matriz técnica marca como "
+        "contenidos incompatibles (MIMP, 2026f). Con esa identificación, la DGIGND, la DPIGND, la DTEG y la OGAJ "
+        "concluyeron el 9 de noviembre de 2026 que la incompatibilidad alcanza al objeto de la Política: su matriz técnica marca como "
         f"incompatibles las {int(C['mic_norma']['Disposiciones revisadas'].sum())} disposiciones revisadas de los "
         "decretos de la PNIG, el PEMIG y la CONAIG (MIMP, 2026g, 2026h, 2026i). Sobre esa base, la OGAJ revisó su "
         "criterio y concluyó que la PNIG, el PEMIG, la CONAIG y otros cuatro decretos supremos y "
         "dos resoluciones ministeriales dictados en el marco de la Ley N.° 28983 perdieron vigencia el 25 de diciembre "
-        "de 2025, porque su objeto es incompatible con la Ley N.° 32535; que los contenidos compatibles siguen "
+        "de 2025, porque su objeto es incompatible con la Ley N.° 32535[[NOTA_OGAJ]]; que los contenidos compatibles siguen "
         "ejecutándose con sustento directo en esa ley hasta que se aprueben los nuevos instrumentos, y que el MIMP debe "
         "informar ese criterio al CEPLAN (MIMP, 2026e). Es el criterio jurídico del órgano competente del MIMP, que esta "
         "evaluación adopta como referencia normativa. Así, el periodo evaluado (2019–2025) coincide con la vigencia de "
-        "la PNIG. La DGIGND elaboró el marco conceptual del enfoque de igualdad de "
-        "oportunidades, cuya versión final es del 16 de setiembre de 2026 (MIMP, DGIGND, 2026b) y que se analiza en el "
-        "numeral 3.2.")
+        "la PNIG.")
 
     d.h2("1.2 Problema público y población")
     d.p("La PNIG abordó como problema público la discriminación estructural contra las mujeres, que genera "
@@ -988,7 +1379,7 @@ def seccion_1(d, C, P, FI, sfd):
     sin_causa = C["serv_sin_causa"]
     total_nodos = int(P["mod"].Servicios.sum())
     d.p(f"La vinculación de cada servicio con el modelo causal estaba establecida en la matriz de consistencia de la "
-        f"Política (Anexo 5 del D.S. N.° 008-2019-MIMP), cuya columna «Causa/Componentes» asociaba cada servicio con una "
+        f"Política (Anexo 5 del Decreto Supremo N.° 008-2019-MIMP), cuya columna «Causa/Componentes» asociaba cada servicio con una "
         f"causa o un efecto del modelo, junto con la alternativa de solución, el objetivo prioritario y el lineamiento "
         f"al que pertenece. Esa matriz vinculaba {n - len(sin_causa)} de los {n} "
         f"servicios: {vin.get('Causa', 0)} solo con una causa, {vin.get('Efecto', 0)} solo con un efecto y "
@@ -1040,7 +1431,7 @@ def seccion_1(d, C, P, FI, sfd):
         f"compara con un indicador que medía entidades públicas; los de congresistas y alcaldesas (SFD4) y el de "
         f"ingresos (SFD5), con índices de empoderamiento que no los medían por separado, y el del Sistema Nacional de "
         f"Cuidado (SFD6) no tenía indicador. Esto limitó la posibilidad de valorar la situación futura con el "
-        f"seguimiento de la Política, como se verá en el numeral 5.4.")
+        f"seguimiento de la Política, como se verá en el numeral 5.5.")
 
     d.h2("1.4 Objetivos prioritarios, lineamientos y servicios")
     d.p(f"La Política se organizó en seis objetivos prioritarios (OP), {C['lin_total']} lineamientos y {n} servicios a "
@@ -1079,7 +1470,7 @@ def seccion_1(d, C, P, FI, sfd):
     d.p(f"La Política se siguió con {C['op_ind']} indicadores de OP, definidos en el anexo del decreto supremo, y con "
         f"los indicadores de servicio que se aprobaban con los protocolos: al cierre, {C['serv_ind']} indicadores "
         f"vigentes en {n - C['serv_sin_ind_vig']} servicios. El PEMIG había asignado {C['pemig_ind']} indicadores a "
-        f"los {C['pemig_serv']} servicios, pero no tuvieron seguimiento propio (numeral 3.3). La figura siguiente "
+        f"los {C['pemig_serv']} servicios, pero no tuvieron seguimiento propio (numeral 3.2). La figura siguiente "
         f"compara lo que se planificó medir con lo que efectivamente se midió.")
     fig(d, FI, "indicadores")
     op_max_vig = max(vig.items(), key=lambda x: x[1])
@@ -1098,59 +1489,43 @@ def seccion_1(d, C, P, FI, sfd):
         f"para seguir lo que producían sus servicios.")
 
     d.h2("1.6 Actores")
-    d.p(f"La rectoría correspondió al MIMP. La DGIGND condujo la Política y su Dirección de Políticas (DPIGND) la "
-        f"formuló, la diseñó y brindó asistencia técnica a las entidades; la OGPPM fue el punto focal ante el CEPLAN y "
+    d.p(f"La rectoría correspondió al MIMP. La DGIGND condujo la Política a través de la DPIGND, que la formuló, la "
+        f"diseñó, brindó asistencia técnica a las entidades para su implementación y apoyó a la OMEP en las acciones "
+        f"de seguimiento y evaluación; la OGPPM fue el punto focal ante el CEPLAN y "
         f"la OGMEPGD, por medio de la OMEP, hizo el seguimiento y la evaluación. La CONAIG reunió a las entidades para el "
-        f"seguimiento de la implementación, y el CEPLAN, como rector del Sinaplan, emite las guías de seguimiento y "
-        f"evaluación. Los {n} servicios estuvieron a cargo de {P['n_entidades']} entidades. La figura siguiente muestra "
+        f"seguimiento de la implementación, y el CEPLAN, como rector del Sinaplan, emitió las guías de seguimiento y "
+        f"evaluación. Los {n} servicios estuvieron a cargo de {P['n_entidades']} entidades según la PNIG; además, "
+        f"{lista_es([NOMBRE_ENTIDAD.get(k, k) for k in P['por_prot']])} asumieron responsabilidad al aprobar los "
+        f"protocolos de los servicios {lista_es(list(P['por_prot'].values()))}. La figura siguiente muestra "
         f"cómo se distribuyeron esos papeles.")
     fig(d, FI, "actores")
-    d.p("La figura muestra una Política multisectorial cuyo rector fue también proveedor: el MIMP condujo, dio "
-        "seguimiento y prestó servicios en cuatro de los seis objetivos prioritarios, mientras que la mayoría de los "
-        "servicios dependía de otras entidades, que se coordinaban con el rector a través de la CONAIG y de los reportes "
-        "anuales. En el OP4, por ejemplo, la responsabilidad se repartía entre más de una decena de entidades. Esta "
+    d.p(f"La figura muestra una política multisectorial cuyo conductor fue también proveedor: el MIMP condujo, dio "
+        f"seguimiento y tuvo responsabilidad en la provisión de {P['n_mimp']} servicios en cuatro de los seis objetivos "
+        "prioritarios, mientras "
+        "que la mayoría de los servicios dependía de otras entidades, que se coordinaban a través de la CONAIG y de los "
+        "reportes anuales. En el OP4, por ejemplo, la responsabilidad se repartía entre más de una decena de entidades. Esta "
         "dispersión explica el peso de la articulación en el análisis de la implementación (numeral 4.4).")
 
-    d.h2("1.7 Alineamiento")
-    d.p("La Política se vinculó verticalmente con las Políticas de Estado, el Plan Bicentenario y el PEDN, las "
-        "políticas generales de gobierno (PGG) y el PESEM del sector, y en la transición con los instrumentos vigentes "
-        "en 2026. Se vinculó también con la Ley N.° 32535 y con los compromisos internacionales del Perú. El análisis "
-        "de esas relaciones y de las duplicidades con otras políticas nacionales está en el numeral 3.5; aquí se "
-        "presentan las dos miradas por separado.")
-    vp, vt = C["vert_periodo"], C["vert_transicion"]
-    d.p("La figura siguiente presenta el alineamiento vertical: la relación de cada objetivo prioritario con los "
-        "instrumentos del planeamiento nacional del periodo 2019–2025 y de la transición.")
-    fig(d, FI, "alin_vertical")
-    d.p(f"En el periodo, el alineamiento fue amplio: {vp[0]} relaciones directas, {vp[1]} indirectas y {vp[2]} sin "
-        f"correspondencia. En la transición, las relaciones directas bajan a {vt[0]} y las relaciones sin "
-        f"correspondencia suben a {vt[2]}, casi todas con la PGG 2026–2031, que no corresponde a "
-        f"{lista_es(C['pgg127_sin_op'])}. Es la primera señal de que la nueva política deberá explicitar su "
-        f"contribución a la política general del gobierno.")
-    i4, i4n = P["int4"], P["int4_n"]
-    d.p("La figura siguiente contrasta los objetivos prioritarios con la Ley N.° 32535, que regirá la nueva política, "
-        "y con seis compromisos internacionales del Perú.")
-    fig(d, FI, "alin_internacional")
-    d.p(f"En este caso, el alineamiento es casi pleno: de las {i4n} relaciones evaluadas, {i4.get('Directa', 0)} son relaciones directas, {i4.get('Indirecta', 0)} indirectas y "
-        f"{i4.get('Sin correspondencia', 0)} no tienen correspondencia. Los objetivos de la PNIG respondían a los "
-        f"compromisos que el Perú asumió, y la Ley N.° 32535 recoge los seis, de forma directa o indirecta, de modo "
-        f"que el cambio de marco no deja objetivos sin respaldo normativo; los vacíos están en el planeamiento "
-        f"nacional de la transición.")
+    alineamiento_17(d, C, P, FI)
 
     d.h2("1.8 Instrumentos de implementación y seguimiento")
     d.p("La implementación de una política nacional requiere instrumentos que traduzcan sus objetivos en acciones de "
         "las entidades y que permitan conocer su avance. En la PNIG fueron de cinco clases: un plan de implementación, "
         "que ordena qué debe hacer cada entidad y cuándo; los protocolos, normas operativas que fijan cómo se presta y "
         "cómo se mide cada servicio; los reportes periódicos, que recogen lo que hicieron las entidades y el avance de "
-        "los indicadores; una instancia multisectorial, que reúne a las entidades para el seguimiento y la propuesta de "
-        "mejoras, y las evaluaciones, que valoran el desempeño en momentos determinados. La evaluación usa todos ellos "
+        "los indicadores; una instancia multisectorial, que reúne a las entidades para el seguimiento de la formulación, "
+        "la adecuación y la implementación de los protocolos o normas equivalentes de los servicios y para proponer la "
+        "mejora continua de los servicios y de la gobernanza multisectorial, y las evaluaciones, que valoran el desempeño en momentos determinados. La evaluación usa todos ellos "
         "como fuente; a continuación se describe cada uno.")
     for t in (
         [("Plan Estratégico Multisectorial de Igualdad de Género (PEMIG). ", {"b": True}), "Aprobado con el D.S. "
          f"N.° 002-2020-MIMP, asignó indicadores a los {n} servicios y fijó un cronograma para que cada entidad aprobara "
          "el protocolo de su servicio. Era el instrumento llamado a ordenar la implementación, pero no tuvo seguimiento "
-         "propio (numeral 3.3)."],
-        [("Protocolos de servicio. ", {"b": True}), f"Normas que cada entidad aprobaba para fijar los estándares de "
-         f"su servicio y sus indicadores, con la asistencia técnica del MIMP y los lineamientos de la R.M. N.° "
+         "propio (numeral 3.2)."],
+        [("Protocolos de servicio. ", {"b": True}), f"Normas que cada entidad aprobaba para definir el servicio, "
+         f"caracterizar a sus receptores, identificar a los actores, sus interacciones y las actividades operativas que "
+         f"permiten vincular la Política con el planeamiento y el presupuesto, y fijar los estándares del servicio y "
+         f"sus indicadores, con la asistencia técnica del MIMP y los lineamientos de la Resolución Ministerial N.° "
          f"116-2021-MIMP. Al 31 de diciembre de 2025 había {P['n_protocolos']} protocolos aprobados en "
          f"{C['serv_prot_si']} servicios; eran la condición para que un servicio tuviera indicadores aprobados."],
         [("Reportes de seguimiento y de cumplimiento. ", {"b": True}), "Reportes anuales que el MIMP elabora con el "
@@ -1182,24 +1557,25 @@ def seccion_1(d, C, P, FI, sfd):
 
 def seccion_3(d, C, H, V, P, F, FI, nombre_serv):
     d.h1("3. Análisis del diseño")
-    d.p("Esta sección responde las preguntas de diseño D1 y D3 a D7. Cada numeral abre con la pregunta y cierra con su "
-        "respuesta; la pregunta D2, sobre la situación futura deseada, se responde en el numeral 5.4, junto con los "
+    d.p("Esta sección responde las preguntas de diseño D1 y D3 a D6. Cada numeral abre con la pregunta y cierra con su "
+        "respuesta; la pregunta D2, sobre la situación futura deseada, se responde en el numeral 5.5, junto con los "
         "resultados.")
-    d.h2("3.1 Problema público y vigencia del diagnóstico (D1)")
+    d.h2("3.1 Problema público (D1)")
     abre(d, "D1")
     hallazgo(d, H, "D1-H1")
     b = C["brechas"]
     filas = []
     for _, r in b.iterrows():
         ent = 3 if r["Medida de la brecha"].startswith("Razón") else 1
-        filas.append([r.Indicador, r.Encuesta, r["Causa o efecto"].split(": ")[1],
+        # comentario 931 de la DGIGND: el nombre completo del indicador con que se mide cada brecha
+        filas.append([NOMBRE_INDICADOR.get(r.Clave, r.Indicador), r.Encuesta, r["Causa o efecto"].split(": ")[1],
                       f"{fmt_num(r['Brecha inicial'], ent)} ({int(r['Año inicial'])})",
                       f"{fmt_num(r['Brecha final'], ent)} ({int(r['Año final'])})", r["Clasificación"]])
     d.p("La tabla siguiente presenta las brechas que describe el diagnóstico, medidas con los microdatos de las "
         "encuestas del INEI al inicio y al final del periodo. En las brechas medidas como diferencia, un valor negativo "
         "indica que las mujeres están por debajo de los hombres; en las medidas como razón mujeres/hombres, un valor "
         "menor que 1 indica lo mismo, y 1, la paridad.")
-    d.tabla(["Brecha", "Encuesta", "Causa o efecto del modelo", "Inicial", "Final", "Evolución"], filas,
+    d.tabla(["Indicador de la brecha", "Encuesta", "Causa o efecto del modelo", "Inicial", "Final", "Evolución"], filas,
             [2626, 900, 1900, 1150, 1150, 1300], size=15, leyenda="Evolución de las brechas del diagnóstico",
             rastro="D1_D2_brechas_situacion_futura.xlsx, hoja «Evolución de las brechas»",
             fuente="Fuente: INEI (2026), microdatos de la ENAHO, la ENDES, la ENARES, la ENUT, la EPEN y la ENA; INEI "
@@ -1211,24 +1587,25 @@ def seccion_3(d, C, H, V, P, F, FI, nombre_serv):
     d.p(f"La tabla muestra que ninguna brecha desapareció: {len(C['brechas_reduce'])} se redujeron, "
         f"{len(C['brechas_sincambio'])} no cambiaron de forma significativa y la del trabajo no remunerado se amplió en "
         f"una comparación indicativa. Las brechas económicas (participación laboral, ingresos propios e ingresos "
-        f"laborales) siguen siendo las de mayor magnitud. Para la evaluación, esto significa que el diagnóstico de la "
-        f"PNIG conserva vigencia empírica: los problemas que describió en 2019 seguían presentes en 2025. La figura "
+        f"laborales) siguen siendo las de mayor magnitud. Para la evaluación, esto significa que el problema público "
+        f"que diagnosticó la PNIG no se resolvió: las brechas que describió en 2019 seguían presentes en 2025. La figura "
         f"siguiente muestra la evolución anual de las brechas laborales, económicas y educativas.")
     figura_brecha(d, F, "series_enaho", alt="Series anuales 2016 a 2025 de indicadores laborales, económicos y "
                   "educativos por sexo, con su intervalo de confianza.")
-    d.p("Las series muestran trayectorias paralelas de mujeres y hombres: los niveles se mueven con el ciclo económico "
-        "(con la caída de 2020 por la pandemia), pero la distancia entre ambos casi no cambia. Por eso las brechas "
-        "persisten aunque los indicadores de las mujeres mejoren.")
-    for i in ("D1-H2", "D1-H3", "D1-H4", "D1-H5"):
+    d.p("Las series muestran trayectorias paralelas de mujeres y hombres: los niveles se mueven con el ciclo económico, "
+        "como la caída de 2020 por la pandemia, pero la distancia entre ambos casi no cambia. Por eso las brechas "
+        "no se cerraron, aunque los indicadores de las mujeres mejoren.")
+    for i in ("D1-H2", "D1-H3", "D1-H5"):
         hallazgo(d, H, i)
-    d.p("La tabla siguiente resume, para cada indicador mapeado, en cuántos departamentos la estimación es confiable, "
-        "en cuántos la brecha es significativa en desventaja de las mujeres y en cuántos cambió desde 2019.")
+    d.p("El análisis por departamento usa los 26 ámbitos de inferencia de las encuestas del INEI descritos en la nota "
+        "al pie del hallazgo anterior. La tabla siguiente resume, para cada indicador mapeado, en cuántos ámbitos la estimación es confiable, en cuántos la "
+        "brecha es significativa en desventaja de las mujeres y en cuántos cambió desde 2019.")
     r_dep = tabla_departamental(d, C)
     col = "Brecha significativa en desventaja de las mujeres"
     br_dep = r_dep[~r_dep.Tipo.str.startswith("Nivel") & r_dep[col].notna()]
     top = br_dep.sort_values(col, ascending=False).head(3)
     d.p("La tabla confirma que las brechas son territoriales y no solo nacionales: en "
-        + lista_es([f"{str(x.Indicador).lower()} ({int(x[col])} departamentos)" for _, x in top.iterrows()]) +
+        + lista_es([f"{str(x.Indicador).lower()} ({int(x[col])} ámbitos)" for _, x in top.iterrows()]) +
         " la desventaja de las mujeres es significativa en la mayoría del país. En casi todos los indicadores predomina "
         "la ausencia de cambio significativo: entre 2019 y 2025 las brechas departamentales cambiaron poco y, donde "
         "cambiaron, lo hicieron en pocos departamentos. Los mapas siguientes presentan esa información para cuatro "
@@ -1266,109 +1643,36 @@ def seccion_3(d, C, H, V, P, F, FI, nombre_serv):
         "Anexo 6.")
     cierra(d, "D1", H, V)
 
-    d.h2("3.2 Marco conceptual del enfoque de igualdad de oportunidades (D7)")
-    abre(d, "D7")
-    d.p("La Ley N.° 32535 y el marco conceptual de la DGIGND (MIMP, DGIGND, 2026b) reemplazan el enfoque de género de "
-        "la PNIG por el enfoque "
-        "de igualdad de oportunidades entre mujeres y hombres. Para determinar qué elementos de la PNIG se mantienen "
-        "bajo el nuevo marco, cada concepto del documento de la Política se comparó con la categoría que le corresponde en la "
-        "Ley o en el marco conceptual, en cuatro planos: conceptual, problema público, estructura de la Política y "
-        "servicios. Las dos figuras siguientes presentan esa comparación: la primera, por plano; la segunda, concepto "
-        "por concepto en el plano conceptual.")
-    rc = pd.read_excel(MAC, sheet_name="REV_ALI.5 Conceptual", dtype=str)
-    conc = rc[rc.Plano == "Conceptual"]["Tipo de relación"].value_counts()
-    efe = rc["Efecto"].value_counts() if "Efecto" in rc else pd.Series(dtype=int)
-    srv_c = rc[rc.Plano == "Servicios"]["Tipo de relación"].value_counts()
-    # el párrafo de la segunda figura nombra los conceptos que divergen: si la matriz cambia, se reescribe
-    assert set(rc[(rc.Plano == "Conceptual") & (rc["Tipo de relación"] == "Divergencia")]["Código"]) == \
-        {"C01", "C02", "C11", "C12", "C13", "C16", "C20"}, "cambiaron las divergencias conceptuales"
-    fig(d, FI, "conceptual_planos")
-    d.p(f"De las {len(rc)} relaciones registradas, {efe.get('Se mantiene', 0)} se mantienen, "
-        f"{efe.get('Se ajusta', 0)} se ajustan y {efe.get('Se rediseña', 0)} se rediseñan. Los servicios, el plano con "
-        f"más relaciones, muestran casi solo continuidad y precisión ({srv_c.get('Divergencia', 0)} divergencias en "
-        f"{int(srv_c.sum())} relaciones), mientras que el plano conceptual concentra las divergencias. La figura "
-        f"siguiente detalla ese plano concepto por concepto.")
-    fig(d, FI, "conceptual_conceptos")
-    d.p(f"De los {int(conc.sum())} conceptos de la PNIG, {conc.get('Divergencia', 0)} divergen de las categorías de la "
-        f"Ley N.° 32535 o del marco conceptual. El enfoque de género y "
-        f"la noción de género como construcción social se reemplazan por el enfoque de igualdad de oportunidades y la "
-        f"discriminación basada en el sexo; la autonomía física, la salud sexual y reproductiva y la educación sexual "
-        f"integral pasan a tratarse como derecho a la salud, maternidad segura y educación sexual con base científica; "
-        f"la referencia a las mujeres en su diversidad cambia por la de los grupos que requieren especial protección, y "
-        f"la familia, sin categoría propia en la PNIG, entra como enfoque. Para la nueva política, esto significa que "
-        f"el cambio de enfoque afecta más la justificación y el modelo del problema que el portafolio de servicios: "
-        f"buena parte de lo que la PNIG prestaba puede trasladarse, pero tendrá que explicarse con otro marco.")
-    mc, ms = C["mic_conc"], C["mic_serv"]
-    ev, mx = "Clasificación de la evaluación (REV_ALI.5)", "Clasificación según la matriz"
-    efectos = ["Se mantiene", "Se ajusta", "Se rediseña"]
-    d.p("Esa clasificación de los servicios se contrastó con la matriz técnica de incompatibilidades que la DPIGND "
-        "elaboró después, a pedido de la OGAJ (MIMP, 2026g). Para cada grupo de servicios, la matriz indica con qué "
-        "base de la Ley N.° 32535 o de la Ley N.° 30364 su contenido puede seguir ejecutándose, o por qué es "
-        "incompatible. Con una regla fija, cada observación de la matriz se tradujo a las mismas tres categorías: la "
-        "referencia a la educación sexual integral equivale a «se rediseña»; la continuidad sin elementos del enfoque "
-        "de género o con contenidos por adecuar, a «se ajusta», y la continuidad sin condiciones, a «se mantiene». La "
-        "tabla siguiente cruza las dos clasificaciones.")
-    d.tabla(["Según la evaluación", "Matriz: se mantiene", "Matriz: se ajusta", "Matriz: se rediseña", "Total"],
-            [[e] + [str(int(((ms[ev] == e) & (ms[mx] == f)).sum())) for f in efectos] + [str(int((ms[ev] == e).sum()))]
-             for e in efectos]
-            + [["Total"] + [str(int((ms[mx] == f).sum())) for f in efectos] + [str(len(ms))]],
-            [2626, 1600, 1600, 1600, 1600], size=16,
-            leyenda="Clasificación de los servicios según la evaluación y según la matriz de incompatibilidades",
-            fuente="Fuente: MIMP (2026g); Ley N.° 32535; MIMP, DGIGND (2026b). Elaboración propia.",
-            nota="Las filas son la clasificación de esta evaluación; las columnas, la que resulta de la matriz de la "
-                 "DPIGND con la regla descrita.",
-            rastro="REV_DOC_matriz_incompatibilidades.xlsx, hoja «Tabla cruzada»", nombrar=False)
-    disc = ms[ms[ev] != ms[mx]]
-    aj_ev = disc[disc[ev] == "Se ajusta"]["Código"].tolist()
-    aj_mx = disc[disc[mx] == "Se ajusta"]["Código"].tolist()
-    # los códigos van sin su nombre: la lista de diez servicios con nombres haría ilegible el párrafo
-    d._sin(d.p, f"Las dos clasificaciones coinciden en {int(mc['Coinciden'])} de los {int(mc['Servicios'])} servicios "
-        f"(acuerdo de {fmt_num(mc['Acuerdo simple (%)'], 1)} % y kappa de {fmt_num(mc['Kappa de Cohen'], 2)}, una "
-        f"concordancia moderada). Coinciden en los dos servicios que se rediseñan, los de educación sexual integral "
-        f"({lista_es(C['mac5_serv_rediseña'])}), y las {len(disc)} diferencias son todas entre mantener y ajustar: en "
-        f"{len(aj_ev)} servicios ({lista_es(aj_ev)}) esta evaluación registra una precisión del nuevo marco que la "
-        f"matriz no exige, como el paso de la salud sexual y reproductiva al derecho a la salud, y en {len(aj_mx)} "
-        f"({lista_es(aj_mx)}) la matriz pide prestarlos sin elementos del enfoque de género, que esta evaluación no "
-        f"había marcado. Para la nueva política, el contraste confirma que el portafolio puede trasladarse casi "
-        f"completo y que los cambios se concentran en la justificación y en los contenidos de un grupo acotado de "
-        f"servicios.")
-    for i in ("D7-H1", "D7-H2"):
-        hallazgo(d, H, i)
-    cierra(d, "D7", H, V)
-
-    d.h2("3.3 Coherencia interna (D3)")
+    d.h2("3.2 Coherencia interna (D3)")
     abre(d, "D3")
     d.p("La coherencia interna se examina sobre la cadena de valor del numeral 1.4: si cada lineamiento tuvo "
         "servicio, si cada servicio tuvo una causa o un efecto del modelo y si contó con indicadores para seguirlo. "
         "La plausibilidad de esa cadena, es decir, si la evidencia respalda que los servicios actuaban sobre las causas, "
-        "se analiza en el numeral 3.4.")
+        "se analiza en el numeral 3.3.")
     for i in ("D3-H1", "D3-H2"):
         hallazgo(d, H, i)
 
-    d.h2("3.4 Revisión de la evidencia: plausibilidad de los servicios (D3)")
+    d.h2("3.3 Revisión de la evidencia: plausibilidad de los servicios (D3)")
     evidencia_34(d, C, H, P, FI, nombre_serv)
     cierra(d, "D3", H, V)
 
-    d.h2("3.5 Articulación con políticas y planes (D4)")
+    d.h2("3.4 Articulación con políticas y planes (D4)")
     abre(d, "D4")
-    for i in ("D4-H1", "D4-H2"):
-        hallazgo(d, H, i)
+    hallazgo(d, H, "D4-H1")
     vo = C["vert_por_op"]
     d.p("La tabla siguiente resume, por objetivo prioritario, cuántas relaciones con los instrumentos de planeamiento "
-        "son directas, indirectas o sin correspondencia, en el periodo y en la transición.")
-    d.tabla(["OP", "Periodo 2019–2025", "Transición (2026)"],
-            [[r.OP, r["Valoración (periodo)"], r["Valoración (transición)"]] for _, r in vo.iterrows()],
-            [1500, 3763, 3763], leyenda="Alineamiento vertical por objetivo prioritario",
+        "son directas, indirectas o sin correspondencia en el periodo 2019–2025.")
+    d.tabla(["OP", "Periodo 2019–2025"],
+            [[r.OP, r["Valoración (periodo)"]] for _, r in vo.iterrows()],
+            [1500, 7526], leyenda="Alineamiento vertical por objetivo prioritario",
             rastro="REV_ALI_coherencia_alineamiento.xlsx, hoja «REV_ALI.2 Por objetivo»",
             fuente="Fuente: Políticas de Estado, Plan Bicentenario, PEDN, PGG y PESEM (Anexo 10). Elaboración propia.",
-            nota="Periodo: Políticas de Estado, Plan Bicentenario, PEDN, cuatro PGG y PESEM 2018–2026. Transición: "
-                 "Políticas de Estado, PEDN actualizado, PGG 2026, PGG 2026–2031 y PESEM 2024–2030.", nombrar=False)
-    vp, vt = C["vert_periodo"], C["vert_transicion"]
-    d.p(f"La tabla muestra que las relaciones directas pasan de {vp[0]} en el periodo a {vt[0]} en la transición, y que "
-        f"las relaciones sin correspondencia pasan de {vp[2]} a {vt[2]}. El cambio se explica sobre todo por la PGG "
-        f"2026–2031, que no corresponde a {lista_es(C['pgg127_sin_op'])}: la nueva política tendrá que explicitar cómo "
-        f"contribuye a la política general del gobierno. La figura siguiente presenta las relaciones de los servicios "
-        f"con otras políticas nacionales.")
+            nota="Instrumentos: Políticas de Estado, Plan Bicentenario, PEDN, cuatro PGG y PESEM 2018–2026.",
+            nombrar=False)
+    vp = C["vert_periodo"]
+    d.p(f"La tabla muestra que todos los objetivos prioritarios se vincularon con el planeamiento nacional del "
+        f"periodo: de {sum(vp)} relaciones, {vp[0]} fueron directas, {vp[1]} indirectas y {vp[2]} sin correspondencia. "
+        f"La figura siguiente presenta las relaciones de los servicios con otras políticas nacionales.")
     fig(d, FI, "alin_horizontal")
     d.p(f"Los servicios y lineamientos de la PNIG se relacionaban con {C['hor_pol']} políticas nacionales afines. Se "
         f"registran {C['hor_dup']} duplicidades, es decir, servicios con el mismo proveedor que figuraban en la PNIG y en "
@@ -1380,23 +1684,33 @@ def seccion_3(d, C, H, V, P, F, FI, nombre_serv):
         hallazgo(d, H, i)
     cierra(d, "D4", H, V)
 
-    d.h2("3.6 Calidad de los indicadores (D5)")
+    d.h2("3.5 Calidad de los indicadores (D5)")
     abre(d, "D5")
     hallazgo(d, H, "D5-H1")
     d.p("La figura siguiente muestra, para cada atributo que exige la guía de indicadores del CEPLAN, cuántas fichas lo "
         "cumplían, lo cumplían en parte o no lo cumplían.")
     fig(d, FI, "fichas")
-    d.p(f"Sobre un total de {C['fichas_total']} fichas, los atributos críticos fueron los que menos se cumplieron: la línea de base con año y "
-        f"valor, que faltaba en {C['ficha_lb_nc']} fichas, y la desagregación, que ninguna preveía. Sin ellos, un indicador "
-        f"no permite medir el cambio desde un punto de partida ni seguir los enfoques de la Política por territorio o "
-        f"grupo de población.")
+    d.p(f"Sobre un total de {C['fichas_total']} fichas, el atributo crítico que menos se cumplió fue la línea de base "
+        f"con año y valor, que faltaba en {C['ficha_lb_nc']} fichas. Ninguna preveía la desagregación, que el formato "
+        f"de ficha de la PNIG no tenía como campo obligatorio y que, según la DGIGND, el MIMP tampoco incorporó en su "
+        f"sistema de seguimiento. Sin línea de base, un indicador no permite medir el cambio desde un punto de "
+        f"partida, y sin desagregación no permite seguir los enfoques de la Política por territorio o grupo de "
+        f"población.")
     for i in ("D5-H2", "D5-H3", "D5-H4", "D5-H5"):
         hallazgo(d, H, i)
     cierra(d, "D5", H, V)
 
-    d.h2("3.7 Enfoques transversales (D6)")
+    d.h2("3.6 Enfoques transversales (D6)")
     abre(d, "D6")
     hallazgo(d, H, "D6-H1")
+    # comentario 780 de la DGIGND (25-11-2026): base de los siete enfoques
+    d.p("Los siete enfoques los definió el equipo evaluador. Los de género e interseccionalidad son los que la PNIG "
+        "adopta y los que los lineamientos para elaborar los protocolos exigen incorporar en la provisión de los "
+        "servicios (Resolución Ministerial N.° 116-2021-MIMP, numerales 6.1.11 y 6.1.12). La Guía de Políticas "
+        "Nacionales pide considerar, además, los enfoques de interculturalidad, territorial y basado en derechos "
+        "humanos al formular los servicios (CEPLAN, 2024b, p. 67); los de ciclo de vida y gestión por resultados se "
+        "añadieron para valorar si el diseño consideraba las etapas de la vida de las mujeres y la orientación a "
+        "resultados.")
     d.p("La figura siguiente ubica cada enfoque transversal en una escala de cinco niveles, de ausente a "
         "operacionalizado con alcance amplio, según su incorporación en los lineamientos, los servicios y los "
         "indicadores de la Política.")
@@ -1411,7 +1725,7 @@ def seccion_3(d, C, H, V, P, F, FI, nombre_serv):
             [[r.enfoque, r.nivel, r.alcance, r.elementos_donde_se_verifica, r.protocolos] for _, r in ef.iterrows()],
             [1500, 1500, 1000, 3826, 1200], size=15, leyenda="Lista de verificación de los enfoques transversales",
             rastro="D6_enfoques_transversales.xlsx, hoja «Lista de verificación»",
-            fuente=f"Fuente: {PNIG} y sus anexos; anexo 5 del PEMIG (D.S. N.° 002-2020-MIMP); protocolos de los "
+            fuente=f"Fuente: {PNIG} y sus anexos; anexo 5 del PEMIG (Decreto Supremo N.° 002-2020-MIMP); protocolos de los "
                    "servicios (Anexo 10). Elaboración propia.",
             nota="Nivel: ausente, mencionado, desarrollado u operacionalizado (numeral 2.4). Protocolos: protocolos "
                  "aprobados que mencionan el enfoque.", nombrar=False)
@@ -1422,7 +1736,7 @@ def seccion_3(d, C, H, V, P, F, FI, nombre_serv):
     hallazgo(d, H, "D6-H2")
     cierra(d, "D6", H, V)
 
-    d.h2("3.8 Síntesis del diseño")
+    d.h2("3.7 Síntesis del diseño")
     d.p("La tabla siguiente reúne la valoración de las preguntas de diseño y su sustento.")
     d.tabla(["Pregunta", "Criterio", "Valoración", "Sustento"],
             [[p, crit, VALOR_TXT[V[p][0]].capitalize(), V[p][1]] for p, (crit, _, _) in S.PREGUNTAS.items()
@@ -1431,8 +1745,8 @@ def seccion_3(d, C, H, V, P, F, FI, nombre_serv):
             fuente="Fuente: hallazgos de esta evaluación (Anexo 2). Elaboración propia.",
             rastro="matriz_triangulacion_preguntas.xlsx, hoja «Valoración por pregunta»", nombrar=False)
     d.p("La síntesis muestra un diseño con una cadena causal casi completa y, en su mayoría, respaldada por la "
-        "evidencia, pero con dos debilidades que lo atraviesan: la medición, que es la única pregunta insuficiente, y "
-        "la correspondencia con el nuevo marco normativo y conceptual, que obliga a revisar el problema público.")
+        "evidencia, pero con una debilidad que lo atraviesa: la medición, que es la única pregunta con valoración "
+        "insuficiente.")
 
 
 def seccion_4(d, C, H, V, P, FI, g, por_op, anios, n, cs, dev):
@@ -1471,15 +1785,21 @@ def seccion_4(d, C, H, V, P, FI, g, por_op, anios, n, cs, dev):
         f"implementados"
         + (", y el OP2, a cargo sobre todo del Minsa, no tuvo ninguno: sus servicios carecieron de protocolo aprobado y "
            "de reporte de indicadores, dos de los tres componentes que exige la escala." if op2_sin else ".")
-        + " Las figuras siguientes presentan cada servicio con su estado, su protocolo y su indicador.")
+        + " Las figuras siguientes presentan cada servicio con los criterios que cumple y su estado.")
     gg = g.assign(opn=g["OP"].astype(str).str[-1].astype(int))
     def resumen_ops(ops):
         x = gg[gg.opn.isin(ops)]
         e_ = x["Estado asignado (preliminar)"].value_counts()
         return x, int(e_.get("Implementado", 0)), int(e_.get("Implementado parcialmente", 0)), \
             int(e_.get("No implementado", 0)), int((x["Protocolo aprobado"] == "Sí").sum())
-    d.p("Las seis figuras siguientes presentan, por objetivo prioritario, el estado de cada servicio agrupado por "
-        "lineamiento, e indican si el servicio contó con protocolo aprobado y con indicador aprobado.")
+    e631 = g.set_index("Código").loc["6.3.1"]
+    assert (e631["Protocolo aprobado"], e631["Asignación presupuestal identificable"], e631["Ejecución en 2024 o 2025 (final)"],
+            e631["Estado asignado (preliminar)"]) == ("Sí", "No", "Sí", "Implementado parcialmente")         and pd.isna(e631["Años con valor reportado"]), "revisar el ejemplo del 6.3.1"
+    d.p("Las seis figuras siguientes presentan, por objetivo prioritario y agrupados por lineamiento, los criterios "
+        "de la escala de implementación que cumple cada servicio y el estado que resulta: protocolo aprobado, recursos "
+        "identificables, indicador con valor reportado y ejecución en el periodo y en 2024 o 2025. Por ejemplo, el "
+        "6.3.1 tuvo protocolo y ejecución en 2024, pero su indicador no tuvo valor reportado y no tuvo recursos "
+        "identificables, de modo que cumple uno solo de los tres componentes y queda como implementado parcialmente.")
     obj_op = P["obj"]
     falta = lambda x, comp: int(x["Componentes faltantes"].fillna("").str.contains(comp).sum())
     for k in range(1, 7):
@@ -1490,7 +1810,7 @@ def seccion_4(d, C, H, V, P, FI, g, por_op, anios, n, cs, dev):
         n_lin = int(obj_op.loc[ok, "Lineamientos"]) if ok in obj_op.index else 0
         d.p(f"El OP{k} buscaba {nombre_op.rstrip('.')}. Tenía {len(x)} {S.pl(len(x), 'servicio', 'servicios')} en "
             f"{n_lin} {S.pl(n_lin, 'lineamiento', 'lineamientos')}; la figura siguiente {S.pl(len(x), 'lo', 'los')} "
-            f"muestra con su estado.")
+            f"muestra con los criterios que {S.pl(len(x), 'cumple', 'cumplen')} y su estado.")
         fig(d, FI, f"mapa_servicios_op{k}", 16.0)
         px = x[x["Estado asignado (preliminar)"] == "Implementado parcialmente"]
         impl_cod = x.loc[x["Estado asignado (preliminar)"] == "Implementado", "Código"].astype(str).tolist()
@@ -1556,34 +1876,37 @@ def seccion_4(d, C, H, V, P, FI, g, por_op, anios, n, cs, dev):
     d.h2("4.2 Asignación y ejecución de los recursos")
     hallazgo(d, H, "I1-H2")
     abre(d, "I3")
-    d.p("La figura siguiente presenta el devengado anual de las metas presupuestales de los órganos que condujeron la "
-        "Política, en millones de soles.")
+    dd, de = C["dpignd_dev"], C["dpignd_ejec"]
+    d.p("La conducción de la Política se mide con la meta presupuestal de la DPIGND, que la condujo desde 2023, "
+        "cuando el ROF de ese año le dio meta propia. Hasta 2022, la conducción se financió con la meta de la DGIGND, "
+        "junto con otros encargos de esa dirección general, y no puede separarse. La figura siguiente presenta el "
+        "devengado anual de una y otra meta, en millones de soles.")
     fig(d, FI, "recursos", 15.0)
-    pico0 = max(anios, key=lambda a: cs[a])
-    valle = min([a for a in anios if a > pico0] or [pico0], key=lambda a: cs[a])
-    d.p(f"Hasta 2022, el gasto de la conducción correspondió a la meta de la DGIGND; desde 2023 se repartió también "
-        f"entre la DPIGND y la DPPDM, creadas por el ROF de ese año. El devengado alcanzó su máximo en {pico0} "
-        f"({monto(cs[pico0])}), bajó hasta {monto(cs[valle])} en {valle}, ya con la meta distribuida entre tres "
-        f"órganos, y se recuperó en 2025 ({monto(cs[2025])}). La ejecución de la meta de la DGIGND, indicada bajo cada "
-        f"año, se mantuvo alta: estos porcentajes describen la ejecución presupuestal, pero no permiten por sí solos determinar la suficiencia de los recursos ni la capacidad de gestión. La tabla siguiente "
-        f"presenta las cifras, junto con la meta de transversalización del OP5.")
+    d.p(f"Desde 2023, la DPIGND devengó {millones_soles(dd[2023])} en 2023, {millones_soles(dd[2024])} en 2024 y {millones_soles(dd[2025])} en "
+        f"2025, con una ejecución de entre {fmt_num(min(de.values()), 1)} % y {fmt_num(max(de.values()), 1)} % de su "
+        f"PIM: estos porcentajes describen la ejecución presupuestal, pero no permiten por sí solos determinar la "
+        f"suficiencia de los recursos ni la capacidad de gestión. Los montos de 2019 a 2022 corresponden a toda la "
+        f"meta de la DGIGND y son, por tanto, un techo del gasto de la conducción en esos años, no su costo. La tabla "
+        f"siguiente presenta las cifras de las metas de la DGIGND y de sus direcciones, junto con la meta de "
+        f"transversalización del OP5.")
     filas = []
-    for k, nombre in (("DGIGND", "DGIGND"), ("DPIGND", "DPIGND (desde 2023)"), ("DPPDM", "DPPDM (desde 2023)")):
-        filas.append([nombre] + [millones(dev[a][k]) for a in anios])
-    filas.append(["Conducción (suma)"] + [millones(cs[a]) for a in anios])
+    filas.append(["DPIGND: conducción de la Política (desde 2023)"]
+                 + [millones(dev[a]["DPIGND"]) if dev[a]["DPIGND"] else "s. m." for a in anios])
+    for k, nombre in (("DGIGND", "DGIGND (hasta 2022, incluye la conducción)"), ("DPPDM", "DPPDM (desde 2023)")):
+        filas.append([nombre] + [millones(dev[a][k]) if dev[a][k] else "s. m." for a in anios])
     filas.append(["DGTEG o DTEG (transversalización, OP5)"] + [millones(dev[a]["DGTEG"]) for a in anios])
-    d.tabla(["Meta del órgano"] + [str(a) for a in anios], filas, [2826] + [886] * 7, size=16, grupos=(3,),
-            leyenda="Devengado de las metas de los órganos de la conducción (millones de soles)",
+    d.tabla(["Meta del órgano"] + [str(a) for a in anios], filas, [2826] + [886] * 7, size=16, grupos=(0,),
+            leyenda="Devengado de las metas de la DGIGND y de sus direcciones (millones de soles)",
             fuente="Fuente: MEF (2026), pliego 039, Ministerio de la Mujer y Poblaciones Vulnerables; MIMP, DGIGND "
-                   "(2026a). Elaboración propia.", nota="s. m.: sin meta en el año.",
+                   "(2026). Elaboración propia.",
+            nota="s. m.: sin meta en el año. Desde 2023, la DGIGND y la DPPDM destinan la mayor parte de su "
+                 "presupuesto a otras actividades (DGIGND, revisión del 25-11-2026).",
             rastro="REV_IND_3_verificacion_presupuestal.xlsx, hoja «Conducción por órgano»", nombrar=False)
-    pico = max(anios, key=lambda a: cs[a])
-    d.p(f"La tabla muestra que la conducción alcanzó su mayor devengado en {pico} ({monto(cs[pico])}) y que, "
-        f"desde 2023, el gasto se repartió entre la DGIGND y las dos direcciones creadas por el ROF de ese año. La suma "
-        f"bajó a {monto(cs[2024])} en 2024 y se recuperó a {monto(cs[2025])} en 2025. Como la meta de "
-        f"la dirección general financiaba también otros compromisos, estas cifras, en soles corrientes y solo con las "
-        f"metas de los órganos de conducción (sin otras fuentes, como la cooperación), son el techo del gasto de la "
-        f"conducción, no su costo exacto.")
+    d.p(f"La tabla muestra que la meta de la DPIGND se mantuvo estable entre {millones_soles(min(dd.values()))} y "
+        f"{millones_soles(max(dd.values()))} por año desde 2023, mientras que la meta de la DGIGND, que hasta 2022 incluía la "
+        f"conducción, osciló entre {monto(min(dev[a]['DGIGND'] for a in range(2019, 2023)))} y "
+        f"{monto(max(dev[a]['DGIGND'] for a in range(2019, 2023)))} por año en 2019–2022. Las cifras están en soles "
+        f"corrientes y solo comprenden las metas presupuestales, sin otras fuentes, como la cooperación.")
     pdg = f"{EVAL}/04_analisis/REV_IND_3_presupuesto_dgignd.xlsx"
     conc_mef = pd.read_excel(pdg, sheet_name="Conciliación MEF")
     comp = pd.read_excel(pdg, sheet_name="Composición (%)").set_index("Genérica")
@@ -1594,7 +1917,7 @@ def seccion_4(d, C, H, V, P, FI, g, por_op, anios, n, cs, dev):
     coinciden = int((conc_mef.Coincide == "Sí").sum())
     d.p(f"Estas cifras se contrastaron con la ejecución presupuestal de la actividad 5001072 «Promoción de la mujer» "
         f"de 2019 a 2026, por finalidad y específica de gasto, que la DGIGND remitió para esta evaluación (MIMP, DGIGND, "
-        f"2026a). Agrupadas por el órgano que ejecuta cada finalidad, ambas fuentes coinciden al sol en {coinciden} de "
+        f"2026). Agrupadas por el órgano que ejecuta cada finalidad, ambas fuentes coinciden al sol en {coinciden} de "
         f"{len(conc_mef)} combinaciones de órgano y año del periodo. Esa información permite, además, conocer la "
         f"composición del gasto: entre 2021 y 2025, entre {fmt_num(min(personas.values()), 0)} % y "
         f"{fmt_num(max(personas.values()), 0)} % del gasto de la conducción se destinó a personal, contratos "
@@ -1610,29 +1933,44 @@ def seccion_4(d, C, H, V, P, FI, g, por_op, anios, n, cs, dev):
     d.h2("4.3 Servicios que no funcionaron y lineamientos sin servicio")
     gi = g.set_index("Código")
     k_no = len(C["serv_noimpl_cod"])
-    d.p(f"{S.pl(k_no, 'Un servicio no se implementó', f'{k_no} servicios no se implementaron')} en ningún año del "
+    d.p(f"{S.pl(k_no, 'Un servicio no se implementó', f'{LETRAS[k_no].capitalize()} servicios no se implementaron')} en ningún año del "
         f"periodo. La revisión documental {S.pl(k_no, 'lo', 'los')} clasificó así por lectura cualitativa de la "
         f"evidencia de ejecución de 2019 a 2025:", after=60)
     for c in C["serv_noimpl_cod"]:
         d.vineta((f"Servicio {c}. ", {"b": True}), (str(gi.loc[c, "Servicio"]).rstrip(". ") + ". ", {"i": True}),
-                 str(gi.loc[c, "Ajuste por lectura cualitativa"]))
-    d.p(f"El "
-        f"lineamiento {lista_es(C['lin_sin_serv'])} no tuvo servicio, por lo que su avance no pudo seguirse.")
+                 str(gi.loc[c, "Ajuste por lectura cualitativa"])
+                 + (" " + EXPLICACION_DGIGND[c] if c in EXPLICACION_DGIGND else ""))
+    d.p(f"El lineamiento {lista_es(C['lin_sin_serv'])} (Implementar medidas de acción afirmativa para garantizar el "
+        f"acceso a espacios de toma de decisiones de las mujeres) no tuvo servicio ni entidad responsable en todo el "
+        f"periodo, aunque la evaluación de implementación 2020 recomendó identificarlos (Anexo 7). La Guía de "
+        f"Políticas Nacionales admite lineamientos sin servicio cuando las entidades ejercen funciones de tipo "
+        f"técnico-normativo (CEPLAN, 2024b, p. 67), pero no prevé cómo seguir su avance, porque los indicadores se "
+        f"fijan para los objetivos prioritarios y los servicios. Por eso no puede valorarse si el lineamiento se "
+        f"cumplió: sus resultados solo se reflejan, de forma indirecta, en los indicadores del OP3.")
 
     d.h2("4.4 Mecanismos de coordinación de actores")
     abre(d, "I4")
     hallazgo(d, H, "I4-H1")
     ses = FIGI.SESIONES_CONAIG
     ses_per = [x for x in ses if x[0] <= 2025]
-    n_ses = sum(len(f) for _, f, _ in ses_per)
+    # sesiones dentro de la vigencia del Decreto Supremo N.° 018-2021-MIMP (hasta el 25 de diciembre de 2025)
+    vig = [(a, f) for a, fs, _ in ses_per for f in fs if FIGI.en_vigencia_conaig(a, f)]
+    n_ses = len(vig)
+    fuera_25 = [f"{f.split()[0]} de {FIGI.MES_LARGO[f.split()[1]]}" for a, fs, _ in ses_per for f in fs
+                if not FIGI.en_vigencia_conaig(a, f)]
+    n25 = sum(1 for a, _ in vig if a == 2025)
+    min3 = [a for a, fs, _ in ses_per if a >= 2022 and sum(FIGI.en_vigencia_conaig(a, f) for f in fs) >= 3]
     con_prot = [a for a, _, ac in ses_per if any("protocolo" in t.lower() for t in ac)]
     d.p(f"La CONAIG fue el espacio de coordinación de las entidades para la implementación de la Política. Su ayuda "
         f"memoria (MIMP y CONAIG, 2026) registra, por año, las sesiones y los acuerdos de la comisión, que la figura "
         f"siguiente resume.")
     fig(d, FI, "conaig_sesiones")
-    d.p(f"Entre 2021 y 2025, la comisión celebró {n_ses} sesiones ordinarias, además de la de instalación, y desde "
-        f"2022 cumplió el mínimo de tres sesiones anuales que fija su reglamento interno, aprobado en 2021. El rasgo más "
-        f"notorio es la reiteración de un mismo acuerdo, resaltado en ámbar en la figura: "
+    d.p(f"Entre el 23 de julio de 2021 y el 25 de diciembre de 2025, la comisión celebró {n_ses} sesiones ordinarias, "
+        f"además de la de instalación, y de {min3[0]} a {min3[-1]} cumplió el mínimo de tres sesiones anuales que fija "
+        f"su reglamento interno, aprobado en 2021"
+        + (f"; en 2025 sesionó {LETRAS[n25]} {S.pl(n25, 'vez', 'veces')} antes de esa fecha y de nuevo el "
+           f"{lista_es(fuera_25)} de 2025" if fuera_25 else "")
+        + f". El rasgo más notorio es la reiteración de un mismo acuerdo, resaltado en ámbar en la figura: "
         + (f"cada año, de {con_prot[0]} a {con_prot[-1]}," if len(con_prot) == len(ses_per) else
            f"en {len(con_prot)} de los {len(ses_per)} años ({lista_es([str(a) for a in con_prot])})")
         + f" la CONAIG volvió a acordar que las entidades culminaran y aprobaran "
@@ -1647,9 +1985,9 @@ def seccion_4(d, C, H, V, P, FI, g, por_op, anios, n, cs, dev):
     hallazgo(d, H, "I1-H3")
     cierra(d, "I1", H, V)
 
-    d.h2("4.6 Capacidades y condiciones de sostenibilidad ante la transición")
+    d.h2("4.6 Capacidades y condiciones de sostenibilidad")
     abre(d, "I5")
-    for i in ("I5-H1", "I5-H2", "I5-H3"):
+    for i in ("I5-H1", "I5-H3"):
         hallazgo(d, H, i)
 
     d.h2("4.7 Seguimiento de las recomendaciones de evaluaciones anteriores")
@@ -1663,14 +2001,14 @@ def seccion_4(d, C, H, V, P, FI, g, por_op, anios, n, cs, dev):
         "pendiente (preguntas p3.4 a p3.6 de la Tabla A7.1 de CEPLAN, 2024a).")
     hallazgo(d, H, "I4-H5")
     res = C["rec_resumen"]
-    estados = ["Implementada", "Parcialmente implementada", "No implementada", "Sin evidencia",
-               "Sin objeto por la transición"]
+    estados = ["Implementada", "Parcialmente implementada", "No implementada", "Sin evidencia"]
     nombre_ev = {"MIMP 2020": "MIMP, evaluación 2020", "MIMP 2021": "MIMP, evaluación 2021",
                  "MIMP 2023": "MIMP, evaluación 2023", "CEPLAN": "CEPLAN, informe técnico", "Total": "Total"}
     d.p("La tabla siguiente cuenta, por evaluación, cuántas recomendaciones quedaron en cada estado al corte.")
-    d.tabla(["Evaluación", "Implementada", "Parcial", "No implementada", "Sin evidencia", "Sin objeto", "Total"],
-            [[nombre_ev[ev]] + [str(int(r[e])) for e in estados] + [str(int(r["Total"]))] for ev, r in res.iterrows()],
-            [2226, 1400, 1000, 1400, 1100, 1000, 900],
+    d.tabla(["Evaluación", "Implementada", "Parcial", "No implementada", "Sin evidencia", "Total"],
+            [[nombre_ev[ev]] + [str(int(r.get(e, 0))) for e in estados] + [str(int(r["Total"]))]
+             for ev, r in res.iterrows()],
+            [2626, 1500, 1200, 1500, 1300, 900],
             leyenda="Avance de las recomendaciones de evaluaciones anteriores", grupos=(len(res) - 1,),
             rastro="seguimiento_recomendaciones_previas.xlsx, hoja «Resumen por evaluación»",
             fuente="Fuente: MIMP (2021, 2022, 2024); CEPLAN (s. f.); documentos al 7 de noviembre de 2026 (Anexo 7). "
@@ -1691,7 +2029,8 @@ def seccion_4(d, C, H, V, P, FI, g, por_op, anios, n, cs, dev):
         f"{int(tot['Parcialmente implementada'])} lo hicieron en parte. Avanzaron sobre todo las que dependían de las "
         f"entidades responsables de los servicios; las de diseño de la Política quedaron pendientes porque dependían de "
         f"una actualización que no llegó a hacerse.")
-    d.p("Para completar o trasladar lo pendiente (p3.6), la nueva política debería aprobar desde su inicio el protocolo "
+    d.p("Para completar o trasladar lo pendiente (p3.6), las políticas que se formulen deberían aprobar desde su inicio "
+        "el protocolo "
         "de cada servicio con estándares de calidad e indicadores con línea de base, asegurar las fuentes de "
         "información de sus indicadores y sustentar su modelo conceptual en una revisión de evidencia documentada.")
     cierra(d, "I4", H, V)
@@ -1745,7 +2084,7 @@ def seccion_5(d, C, H, V, P, F, FI, est25, sfd, anios):
     assert v43 < lb43 and str(op_t.loc["IOP.04.03", "Semáforo 2025"]).startswith("Medio")
     d.p(("Cómo leer el nivel de avance. ", {"b": True}),
         f"El nivel compara el valor obtenido con la meta del año (valor/meta, o meta/valor si el sentido es "
-        f"descendente) y no considera la línea de base. Por eso un indicador puede quedar en nivel alto aunque haya "
+        f"descendente) y no considera la línea de base. Por eso un indicador puede quedar en nivel alto, aunque haya "
         f"recorrido poco desde su punto de partida, o en nivel medio aunque haya empeorado. Por ejemplo, el uso de "
         f"métodos anticonceptivos (IOP.02.01) quedó en nivel alto con {fmt_num(s_ex.Estimación, 1)} % en 2025, aunque "
         f"solo recorrió el {fmt_num(dist, 0)} % de la distancia entre su línea de base ({fmt_num(lb21, 1)} %) y su meta "
@@ -1801,20 +2140,22 @@ def seccion_5(d, C, H, V, P, F, FI, est25, sfd, anios):
         "valor negativo no da un nivel.", size=20)
     hallazgo(d, H, "I2-H3")
 
-    d.h2("5.3 Otros resultados")
-    hallazgo(d, H, "I2-H4")
+    d.h2("5.3 Cumplimiento de los indicadores por sector")
+    cumplimiento_sector_53(d, C, H, FI)
     cierra(d, "I2", H, V)
+
+    d.h2("5.4 Otros resultados")
     hallazgo(d, H, "I5-H4")
 
-    d.h2("5.4 Perspectivas para la situación futura deseada (D2)")
+    d.h2("5.5 Perspectivas para la situación futura deseada (D2)")
     abre(d, "D2")
     hallazgo(d, H, "D2-H1")
     fv = lambda x: fmt_num(x, 1) if pd.notna(x) else "s. d."
     d.p("La tabla siguiente compara, para cada enunciado de la situación futura, su línea de base, su meta al 2030, su "
-        "último valor del periodo 2019–2025 y, por separado, el valor que alcanzaría al 2030 si mantuviera el ritmo "
-        "observado (escenario lineal) o el dato observado en 2026.")
+        "último valor del periodo 2019–2025 y, por separado, el valor que hubiera alcanzado al 2030 de haberse mantenido "
+        "el ritmo observado (escenario lineal) o el dato observado en 2026.")
     lineal = sfd["Método del valor 2030"].fillna("").str.lower().str.contains("lineal|proyecc")
-    ALC = {"Probable": "Alcanza (escenario lineal)", "Improbable": "No alcanza"}
+    ALC = {"Probable": "Se hubiera alcanzado (escenario lineal)", "Improbable": "No se hubiera alcanzado"}
     d.tabla(["Enunciado de la situación futura (p. 20)", "Indicador del OP", "Base", "Meta 2030",
              "Último valor 2019–2025", "Escenario lineal 2030", "Dato 2026", "Resultado"],
             [[[(r["Enunciado (cita literal)"], {"i": True})],
@@ -1834,8 +2175,8 @@ def seccion_5(d, C, H, V, P, F, FI, est25, sfd, anios):
                  "congresistas y alcaldesas, la composición elegida en 2026, fuera del periodo evaluado. " + NOTA_2026
                  + ".", nombrar=False)
     alc = sfd.Alcanzabilidad.value_counts()
-    d.p("La tabla muestra que solo una meta se alcanzaría al 2030 con el ritmo observado (embarazo adolescente) y que "
-        "las demás no se alcanzarían o no pueden evaluarse por falta de indicador o de dato ("
+    d.p("La tabla muestra que solo una meta se hubiera alcanzado al 2030 con el ritmo observado (embarazo "
+        "adolescente) y que las demás no se hubieran alcanzado o no pueden evaluarse por falta de indicador o de dato ("
         + lista_es([f"{v}: {str(ALC.get(k, k)).lower()}" for k, v in alc.items()]) + "). La meta de congresistas, que se alcanzó "
         "en 2021, retrocede con el Congreso elegido en 2026. La figura siguiente muestra la serie histórica de la "
         "participación política de las mujeres.")
@@ -1894,7 +2235,7 @@ def seccion_5(d, C, H, V, P, F, FI, est25, sfd, anios):
             leyenda="Objetivos prioritarios y servicios con alerta crítica",
             fuente="Fuente: hallazgos de esta evaluación (Anexos 2 y 3). Elaboración propia.")
     d.p("La lista muestra que las alertas se concentran en la medición (indicadores sin valor) más que en el avance, y "
-        "que los servicios no implementados fueron pocos. Son los elementos que la transición debe resolver primero.")
+        "que los servicios no implementados fueron pocos.")
 
 
 def metodologia(d, C, H, V, P, FI):
@@ -1905,24 +2246,22 @@ def metodologia(d, C, H, V, P, FI):
     n = C["serv_total"]
     d.h1("2. Metodología")
     d.h2("2.1 Tipo de evaluación y enfoque")
-    d.p("Conforme a la Guía de seguimiento y evaluación del CEPLAN, esta es una evaluación de cierre (CEPLAN, 2024a, "
-        "p. 73): valora la trayectoria de la Política durante todo su periodo de implementación y orienta sus "
-        "recomendaciones a la formulación de la política que la sustituye. La guía lo expresa así:")
-    d.cita("Las recomendaciones de este informe deben retroalimentar el nuevo proceso de formulación", "CEPLAN, 2024a, p. 73")
+    # sin la denominación «de cierre» ni la cita de la Guía (supresión de la DGIGND, ADR-020)
+    d.p("La evaluación valora la trayectoria de la Política durante todo su periodo de implementación, y sus "
+        "recomendaciones se dirigen, a manera de lecciones aprendidas, a la formulación de las políticas públicas.")
     d.p("La evaluación la condujo la Oficina de Monitoreo y Evaluación de Políticas (OMEP) de la OGMEPGD y comprende "
         "dos dimensiones:")
-    d.vineta(("Evaluación de diseño. ", {"b": True}), "Verifica la vigencia del diagnóstico y de la situación futura "
-             "deseada, la coherencia interna y la plausibilidad causal de la cadena de resultados, el alineamiento "
-             "vertical y horizontal, la calidad técnica de los indicadores, la incorporación de los enfoques "
-             "transversales y las implicancias del nuevo marco conceptual.")
+    d.vineta(("Evaluación de diseño. ", {"b": True}), "Verifica en qué medida se resolvió el problema diagnosticado, "
+             "la consistencia de la situación futura deseada, la coherencia interna y la plausibilidad causal de la "
+             "cadena de resultados, el alineamiento vertical y horizontal, la calidad técnica de los indicadores y la "
+             "incorporación de los enfoques transversales.")
     d.vineta(("Evaluación de implementación. ", {"b": True}), "Determina el grado de implementación de los servicios, "
              "la trayectoria de los indicadores, los recursos que el MIMP asignó a la conducción de la Política, el "
-             "funcionamiento de la rectoría y de la articulación, y las capacidades y condiciones de sostenibilidad.")
+             "funcionamiento de la conducción y de la articulación, y las capacidades y condiciones de sostenibilidad.")
     d.p("La evaluación abarca todo el periodo, desde la aprobación de la PNIG en abril de 2019 hasta el 31 de diciembre "
         "de 2025, último año de vigencia de la PNIG; cada análisis usa la información de todos los años "
-        "disponibles en ese rango. Se distinguen tres fechas: el periodo evaluado (2019–2025), el corte de la evidencia "
-        "(noviembre de 2026) y la transición (2026), que se presenta como contexto y solo entra en las preguntas que la "
-        "abordan (D4, D7 e I5). Su alcance es nacional; el análisis territorial usa la desagregación departamental "
+        "disponibles en ese rango. Se distinguen dos fechas: el periodo evaluado (2019–2025) y el corte de la evidencia "
+        "(noviembre de 2026). Su alcance es nacional; el análisis territorial usa la desagregación departamental "
         "de las encuestas y de los registros. La unidad de análisis es la Política en su conjunto: la evaluación pone a "
         "prueba su teoría de cambio, la cadena que vincula el problema público y sus causas con los objetivos, los "
         "lineamientos y los servicios, para distinguir las fallas de diseño de las de implementación.")
@@ -1930,45 +2269,42 @@ def metodologia(d, C, H, V, P, FI):
         "indicadores, encuestas y presupuesto, y el análisis cualitativo de lo que reportaron las entidades y de las "
         "entrevistas. Quedan fuera del alcance la medición de impacto y la atribución causal de los cambios en las "
         "brechas a la Política, el recojo de información con la población usuaria, la solicitud de información nueva "
-        "a las entidades, la eficiencia en sentido estricto (costo por resultado) y el análisis jurídico de la Ley N.° "
-        "32535.")
+        "a las entidades y la eficiencia en sentido estricto (costo por resultado).")
 
     d.h2("2.2 Preguntas y criterios de evaluación")
     d.p("La evaluación aplica seis criterios: cinco de los criterios del Comité de Ayuda al Desarrollo de la OCDE "
         "(OCDE, 2019), sin el de impacto, y el de implementación, que recoge la dimensión de procesos que la Guía del "
         "CEPLAN prevé para las políticas nacionales. La tabla siguiente define cada criterio tal como se aplicó y "
-        "señala las preguntas que lo responden. Dos preguntas responden a más de un criterio: D7, a pertinencia y a "
-        "coherencia externa, y D5, que valora la calidad técnica de los indicadores como parte de la coherencia entre la "
-        "cadena de resultados y su medición.")
+        "señala las preguntas que lo responden. La pregunta D5 valora la calidad técnica de los indicadores como parte de "
+        "la coherencia entre la cadena de resultados y su medición.")
     criterios = [
-        ("Pertinencia", "Grado en que el diagnóstico, la situación futura deseada y los servicios responden al problema "
-         "público vigente y al marco normativo y conceptual actual.", "D1, D2 y D7"),
+        ("Pertinencia", "Grado en que el diagnóstico, la situación futura deseada y los servicios respondieron al "
+         "problema público planteado y al marco normativo y conceptual respectivo.", "D1, D2"),
         ("Coherencia", "Consistencia interna de la cadena de resultados y alineamiento externo con el planeamiento "
          "nacional, otras políticas nacionales y los compromisos internacionales; incluye la calidad técnica de los "
-         "indicadores (D5).", "D3 a D7"),
+         "indicadores (D5).", "D3 a D6"),
         ("Eficacia", "Grado en que los servicios fueron implementados y en que los indicadores de los objetivos "
          "prioritarios avanzaron respecto de sus metas.", "I1, I2"),
         ("Eficiencia (alcance acotado)", "Recursos presupuestales que el MIMP asignó y ejecutó en la conducción de la "
          "Política.", "I3"),
-        ("Implementación", "Funcionamiento de la rectoría del MIMP y de los mecanismos de articulación previstos para la "
-         "Política.", "I4"),
-        ("Sostenibilidad", "Condiciones normativas, institucionales y financieras para preservar los avances ante la "
-         "transición.", "I5"),
+        ("Implementación", "Funcionamiento de la conducción del MIMP y de los mecanismos de articulación previstos para "
+         "la PNIG.", "I4"),
+        ("Sostenibilidad", "Condiciones normativas, institucionales y financieras.", "I5"),
     ]
     d.tabla(["Criterio", "Definición aplicada", "Preguntas"], [list(c) for c in criterios], [2000, 5826, 1200], size=16,
             leyenda="Criterios de evaluación", fuente="Fuente: OCDE (2019) y CEPLAN (2024a). Elaboración propia.",
             nombrar=False)
-    d.p("La tabla muestra dónde pone el acento la evaluación. La coherencia reúne cinco de las doce preguntas, porque "
-        "una evaluación de cierre que alimenta una nueva formulación necesita saber, sobre todo, si la lógica de la "
-        "Política se sostenía. La eficiencia se acota a la conducción, porque los datos públicos no identifican el "
-        "gasto de los servicios por política. La tabla siguiente presenta el texto completo de las doce preguntas.")
+    n_coh = sum(1 for crit, _, _ in S.PREGUNTAS.values() if crit.startswith(("Coherencia", "Calidad")))
+    d.p(f"La tabla muestra dónde pone el acento la evaluación. La coherencia reúne {LETRAS[n_coh]} de las {NP_TXT} "
+        f"preguntas, porque esta evaluación necesita saber, sobre todo, si la lógica de la Política se "
+        f"sostenía. La eficiencia se acota a la conducción, porque los datos públicos no identifican el gasto de los "
+        f"servicios por política. La tabla siguiente presenta el texto completo de las {NP_TXT} preguntas.")
     d.tabla(["Pregunta", "Criterio", "Texto de la pregunta"],
             [[p, crit, [(texto, {"i": True})]] for p, (crit, texto, _) in S.PREGUNTAS.items()],
             [900, 1900, 6226], size=16, leyenda="Preguntas de evaluación", fuente="Fuente: elaboración propia.",
             nombrar=False)
-    d.p("Las preguntas siguen el recorrido de la cadena de valor: las de diseño (D1 a D7) van del problema público y "
-        "la situación futura a la coherencia, el alineamiento, los indicadores, los enfoques y el nuevo marco "
-        "conceptual; las de implementación (I1 a I5) van de los servicios y los indicadores a los recursos, la "
+    d.p("Las preguntas siguen el recorrido de la cadena de valor: las de diseño (D1 a D6) van del problema público y "
+        "la situación futura a la coherencia, el alineamiento, los indicadores y los enfoques; las de implementación (I1 a I5) van de los servicios y los indicadores a los recursos, la "
         "coordinación y la sostenibilidad. Cada pregunta se responde con más de un instrumento, como muestra la figura "
         "siguiente.")
     fig(d, FI, "matriz_evaluacion")
@@ -2020,7 +2356,7 @@ def metodologia(d, C, H, V, P, FI):
         f"ellos salen la trayectoria oficial de los indicadores y su nivel de avance (Anexo 5). Les siguen los informes "
         f"anuales de cumplimiento de la Ley N.° 28983 (informes LIO) de 2019 a 2025, que recogen, servicio por "
         f"servicio, las acciones, la cobertura y las dificultades que reportó cada entidad, los informes de "
-        f"gobernanza de la CONAIG (2022 a 2025) y la ayuda memoria de sus sesiones de 2021 a 2026, con los acuerdos de "
+        f"gobernanza de la CONAIG (2022 a 2025) y la ayuda memoria de sus sesiones de 2021 a 2025, con los acuerdos de "
         f"cada año. Como insumo adicional, el formulario de seguimiento de la OMEP (2023 a "
         f"2025) aporta, por indicador, el valor, el nivel de cumplimiento y las dificultades de los últimos tres años.")
     d.p(f"Las secciones por servicio de los informes y los campos abiertos del formulario se dividieron en "
@@ -2036,16 +2372,15 @@ def metodologia(d, C, H, V, P, FI):
     d.h3("Análisis de coherencia y alineamiento")
     d.p("Contrasta la cadena de resultados de la Política (coherencia interna: cada lineamiento con servicio, cada "
         "servicio con causa o efecto e indicador); el alineamiento vertical de cada OP con las Políticas de Estado, el "
-        "plan de desarrollo nacional, la PGG y el PESEM, en el periodo y en la transición; el alineamiento horizontal "
-        "con las políticas nacionales afines del registro del CEPLAN; la correspondencia con la Ley N.° 32535 y con seis "
-        "instrumentos internacionales, y la correspondencia conceptual con el nuevo enfoque de igualdad de "
-        "oportunidades. Cada relación se registra con su cita literal y su página.")
+        "plan de desarrollo nacional, la PGG y el PESEM, en el periodo; el alineamiento horizontal con las políticas "
+        "nacionales afines del registro del CEPLAN, y la correspondencia con los instrumentos internacionales "
+        "vinculantes. Cada relación se registra con su cita literal y su página.")
     d.h3("Revisión de indicadores y recursos")
     d.p("Procesa las series 2019–2025 de los indicadores de OP y de servicio con su meta anual, su nivel de avance y su "
         "comparación con la línea de base; verifica la calidad de las fichas técnicas frente a la guía de indicadores "
         "del CEPLAN (CEPLAN, 2024c), y analiza los recursos de la conducción con los datos abiertos del gasto del MEF "
         "(MEF, 2026) por meta presupuestal de cada órgano, contrastados con la ejecución por finalidad y específica de "
-        "gasto que remitió la DGIGND para la actividad 5001072 «Promoción de la mujer» (MIMP, DGIGND, 2026a). Los "
+        "gasto que remitió la DGIGND para la actividad 5001072 «Promoción de la mujer» (MIMP, DGIGND, 2026). Los "
         "montos que las entidades reportaron para sus servicios de "
         "2019 a 2025 se cotejaron con las metas, actividades y productos de esos datos: un monto cuenta como recurso "
         "identificado si coincide con una estructura de la entidad responsable; la coincidencia identifica la "
@@ -2065,7 +2400,9 @@ def metodologia(d, C, H, V, P, FI):
     d.h3("Revisión de evidencia")
     d.p(f"Revisión rápida de literatura y evaluaciones para valorar si los tipos de intervención de los servicios "
         f"producen los resultados que la PNIG esperaba de ellos. Los {n} servicios se agruparon en "
-        f"{C['rev_tipos']} tipos de intervención. Para cada tipo se buscaron revisiones sistemáticas y evaluaciones de "
+        f"{C['rev_tipos']} tipos de intervención, según la intervención que entregan, la población a la que se dirigen y "
+        f"la causa o el efecto del modelo del problema público que atienden (Anexo 5 de la PNIG); cada servicio pertenece "
+        f"a un solo tipo, y los servicios de un mismo tipo comparten la evidencia sobre su eficacia. Para cada tipo se buscaron revisiones sistemáticas y evaluaciones de "
         f"impacto con estrategias replicables: {rev['academica']} estrategias en bases académicas con sus tesauros "
         f"({rev['bases']}), {rev['dep']} en el portal de evidencia del 3ie, {rev['manual']} manuales en SciELO, LILACS, "
         f"Scopus y JSTOR y {rev['web']} búsquedas en la web y en portales de organismos y de evaluaciones peruanas. Cada "
@@ -2080,9 +2417,9 @@ def metodologia(d, C, H, V, P, FI):
         f"documentos sin método declarado. Cada fuente se verificó en Crossref, PubMed o la página de la revista; en "
         f"{P['resumen_res']} de las {len(P['ref'])} fuentes únicas registradas (una misma fuente puede respaldar más "
         f"de un tipo) el resultado se tomó del resumen, no del texto completo: el plazo de la evaluación no permitió "
-        f"revisar el texto completo de esas fuentes, por lo que la solidez de los tipos que dependen de ellas se lee con "
-        f"esa reserva. La solidez, la dirección y la pertinencia de la evidencia de cada tipo se clasifican con las reglas "
-        f"del numeral 2.4.")
+        f"revisar el texto completo de esas fuentes. Por esa razón, la revisión no juzga la calidad de los estudios: "
+        f"registra cuántos encontró y de qué diseño. La cantidad, la dirección y la pertinencia de la evidencia de cada "
+        f"tipo se clasifican con las reglas del numeral 2.4.")
 
     d.h2("2.4 Reglas de clasificación")
     d.p("Cada juicio del informe se apoya en una escala explícita, con sus categorías y sus criterios, para que la misma "
@@ -2115,15 +2452,15 @@ def metodologia(d, C, H, V, P, FI):
     d.p("La segunda escala mide el avance de cada indicador frente a su meta del año, con la misma regla de los "
         "reportes de cumplimiento de la PNIG, y la figura siguiente la presenta como una regla graduada.")
     fig(d, FI, "escala_avance")
-    d.p(f"La regla divide el avance (valor sobre meta para indicadores ascendentes y meta sobre valor para "
+    p_con_notas(d, f"La regla divide el avance (valor sobre meta para indicadores ascendentes y meta sobre valor para "
         f"indicadores descendentes, en porcentaje) en cinco tramos: bajo, medio y alto, más dos "
         f"extremos con trama que advierten una posible falla de planeación, porque un avance muy por debajo o muy por "
         f"encima de la meta suele indicar una meta mal fijada antes que un desempeño excepcional. Los casos que no "
         f"pueden medirse, como un indicador sin valor, sin meta o con valor o meta igual a cero, no se clasifican y se registran como hallazgo de "
         f"calidad técnica. La escala tiene un límite que el informe tiene presente: no mira la línea de base, de modo "
-        f"que un indicador puede quedar en nivel alto aunque haya avanzado poco desde su punto de partida (numeral "
+        f"que un indicador puede quedar en nivel alto, aunque haya avanzado poco desde su punto de partida (numeral "
         f"5.2). En 2025, según el reporte oficial, solo {con_nivel} de los {C['op_ind']} indicadores de objetivo tuvieron "
-        f"un valor que permitiera clasificarlos.")
+        f"un valor que permitiera clasificarlos[[NOTA_VALOR]].")
     d.p("Las dos escalas siguientes ordenan el razonamiento de la evaluación: la confianza mide cuánto respaldo tiene "
         "cada hallazgo, y la valoración, qué tan bien responde la evidencia a cada pregunta.")
     d.tabla(["Nivel", "Criterio"], [
@@ -2138,8 +2475,9 @@ def metodologia(d, C, H, V, P, FI):
             "no cuenta como fuente independiente (numeral 2.6). En la revisión de evidencia, cada estudio incluido "
             "cuenta como una fuente.", nombrar=False)
     confs = pd.Series([h["confianza"] for h in H.values()]).value_counts()
-    d.p(f"La confianza depende del número de fuentes independientes que respaldan el hallazgo, no de la opinión de "
-        f"quien lo formula. De los {len(H)} hallazgos del informe, {confs.get('Sólido', 0)} son sólidos, "
+    d.p(f"La confianza depende del número de fuentes de origen independiente que coinciden en el hallazgo, no de la "
+        f"opinión de quien lo formula ni de una lectura a fondo de cada fuente: un hallazgo es sólido cuando lo "
+        f"sostienen dos o más fuentes de origen independiente. De los {len(H)} hallazgos del informe, {confs.get('Sólido', 0)} son sólidos, "
         f"{confs.get('Con respaldo parcial', 0)} tienen respaldo parcial y {confs.get('Indicio', 0)} son indicios; "
         f"cada uno lleva su nivel en la nota al pie.")
     d.tabla(["Valoración", "Criterio"], [
@@ -2151,15 +2489,12 @@ def metodologia(d, C, H, V, P, FI):
     ], [2400, 6626], size=16, leyenda="Valoración de las preguntas de evaluación", fuente="Fuente: elaboración propia.",
        nombrar=False)
     vv = pd.Series({p: V[p][0] for p in S.PREGUNTAS}).value_counts()
-    d.p(f"La valoración se asigna a cada pregunta a partir del conjunto de sus hallazgos. Ninguna de las doce alcanza la "
+    d.p(f"La valoración se asigna a cada pregunta a partir del conjunto de sus hallazgos. Ninguna de las {NP_TXT} alcanza la "
         f"categoría satisfactoria: {vv.get('Parcial', 0)} son parciales y {vv.get('Insuficiente', 0)} "
         f"{S.pl(vv.get('Insuficiente', 0), 'es insuficiente', 'son insuficientes')}, como se detalla en el numeral 2.5 "
         f"y en las conclusiones.")
-    d.p("El análisis de diseño usa cuatro escalas más, para los enfoques transversales, el alineamiento, la "
-        "articulación con otras políticas y la relación con el nuevo marco conceptual. La clasificación de los "
-        "servicios según el nuevo marco se contrastó, además, con la matriz de incompatibilidades de la DPIGND, "
-        "traducida a las mismas categorías con una regla fija y con su acuerdo medido por el kappa de Cohen "
-        "(numeral 3.2).")
+    d.p("El análisis de diseño usa tres escalas más, para los enfoques transversales, el alineamiento y la "
+        "articulación con otras políticas.")
     d.tabla(["Escala", "Categorías y criterio"], [
         ["Incorporación de enfoques", "Ausente; mencionado (se enuncia sin desarrollo); desarrollado (orienta el "
                                       "diagnóstico o los objetivos); operacionalizado (se traduce en lineamientos, "
@@ -2167,46 +2502,48 @@ def metodologia(d, C, H, V, P, FI):
         ["Alineamiento vertical e internacional", "Directo: el instrumento enuncia el mismo cambio sobre la misma "
                                                   "población. Indirecto: el OP contribuye a un objetivo más amplio. Sin "
                                                   "correspondencia: ningún objetivo, eje o lineamiento guarda relación."],
-        ["Articulación horizontal", "Duplicidad: el mismo servicio, con el mismo proveedor, figura en ambas políticas. "
+        ["Articulación horizontal", "Duplicidad: el mismo servicio, con el mismo proveedor, figura en la PNIG y en "
+                                    "la política nacional afín. "
                                     "Complementariedad: la política afín atiende otra población, otro componente o el "
                                     "mismo problema con otro abordaje. Vacío de atención: una población o necesidad "
-                                    "queda sin servicio en ninguna de las dos, o quedará sin él en la transición."],
-        ["Relación conceptual", "Continuidad: la categoría se mantiene sin variación sustantiva. Precisión: el nuevo "
-                                "marco delimita su contenido. Divergencia: ambos marcos no son equivalentes. Efecto "
-                                "sobre el elemento: se mantiene, se ajusta o se rediseña."],
+                                    "queda sin servicio en ninguna de ellas."],
     ], [2400, 6626], size=16, leyenda="Escalas del análisis de diseño", fuente="Fuente: elaboración propia.",
        nombrar=False)
-    rel_c = pd.read_excel(MAC, sheet_name="REV_ALI.5 Conceptual", dtype=str)["Tipo de relación"].value_counts()
     vp = C["vert_periodo"]
     d.p(f"Cada escala se aplicó relación por relación, con su cita literal. Así, el alineamiento vertical del periodo "
         f"registra {vp[0]} relaciones directas, {vp[1]} indirectas y {vp[2]} sin correspondencia; la articulación "
         f"horizontal, {C['hor_dup']} duplicidades, {C['hor_comp']} complementariedades y {C['hor_vac']} vacíos de "
-        f"atención, y la relación conceptual, {rel_c.get('Continuidad', 0)} continuidades, "
-        f"{rel_c.get('Precisión', 0)} precisiones y {rel_c.get('Divergencia', 0)} divergencias. Los resultados se "
-        f"analizan en los numerales 3.2, 3.5 y 3.7.")
-    d.p("La última escala valora la evidencia de la literatura sobre cada tipo de intervención, con tres atributos. "
-        "Mide el respaldo que la literatura da a la lógica del servicio, por lo que combina la calidad de los estudios "
-        "con la dirección de sus resultados: la evidencia rigurosa con efectos nulos o adversos no respalda el servicio "
-        "y se registra como dirección nula o mixta.")
+        f"atención. Los resultados se analizan en los numerales 1.7, 3.4 y 3.6.")
+    d.p("La última escala describe la evidencia de la literatura sobre cada tipo de intervención, con tres "
+        "atributos. Como la revisión leyó sobre todo los resúmenes de los estudios, no juzga su calidad: cuenta cuántos "
+        "encontró y les da más peso según su diseño. La dirección de los resultados se registra aparte, de modo que un "
+        "tipo con evidencia abundante puede tener resultados nulos o mixtos.")
+    r_evi = rangos_evi()
     d.tabla(["Atributo", "Categorías y criterio"], [
-        ["Solidez", "Sólida: al menos una revisión sistemática favorable cuya evidencia no sea de calidad baja, o dos "
-                    "evaluaciones experimentales o cuasiexperimentales, todas favorables. Moderada: evaluaciones "
-                    "aisladas o revisiones con resultados mixtos o de calidad baja. Limitada: solo estudios "
-                    "descriptivos, revisiones narrativas o estudios de contextos poco comparables. Sin evidencia "
-                    "identificada."],
+        ["Cantidad", f"Puntaje de los estudios de contexto comparable: {PESOS_EVI['Revisión sistemática']:g} por cada "
+                     f"revisión sistemática o metaanálisis y {PESOS_EVI['Experimental']:g} por cada evaluación "
+                     f"experimental o cuasiexperimental; los estudios descriptivos y las revisiones narrativas no suman. "
+                     f"Abundante: {r_evi['Abundante']}. Moderada: {r_evi['Moderada']}. Escasa: {r_evi['Escasa']}. Sin "
+                     f"evidencia identificada: ningún estudio."],
         ["Contexto comparable", "La evidencia de países de ingreso alto y la de revisiones cuyo resumen no informa el "
-                                "ámbito cuentan para la solidez limitada, no para la moderada ni para la sólida."],
+                                "ámbito se registran, pero no suman al puntaje."],
         ["Dirección", "Favorable: todos los resultados van en el sentido esperado. Mixta: resultados favorables junto "
                       "con resultados nulos o no concluyentes."],
         ["Pertinencia", "Directa: la evidencia mide el resultado que persigue el servicio, en su población. Parcial: mide "
                         "otro resultado o cubre solo una parte de la población del servicio."],
     ], [2400, 6626], size=16, leyenda="Reglas de la revisión de evidencia", fuente="Fuente: elaboración propia.",
        nota="El Anexo 4 aplica estas reglas a cada tipo de intervención y explica su clasificación.", nombrar=False)
-    sol = P["mt"].Solidez.value_counts()
-    d.p(f"La regla de solidez es deliberadamente exigente con el contexto: una revisión de países de ingreso alto no "
-        f"basta para calificar de sólida la evidencia de un servicio peruano. Aplicada a los {C['rev_tipos']} tipos de "
-        f"intervención, dio {sol.get('Sólida', 0)} con evidencia sólida, {sol.get('Moderada', 0)} con evidencia "
-        f"moderada y {sol.get('Limitada', 0)} con evidencia limitada (numeral 3.4).")
+    sol = P["mt"]["Cantidad de evidencia"].value_counts()
+    d.p(f"El puntaje da más peso a los diseños que reúnen o comparan más evidencia y exige que el contexto sea "
+        f"comparable: una revisión de países de ingreso alto no suma para un servicio peruano. Los pesos y los tramos "
+        f"los fijó el equipo evaluador. Aplicada a los {C['rev_tipos']} tipos de intervención, la regla dio "
+        f"{sol.get('Abundante', 0)} con evidencia abundante, {sol.get('Moderada', 0)} con evidencia moderada y "
+        f"{sol.get('Escasa', 0)} con evidencia escasa (numeral 3.3).")
+    no_ext = int((pd.read_excel(EV.REV, sheet_name="Selección académica").decision == "Identificada, no extraída").sum())
+    d.p(f"El puntaje cuenta solo las fuentes extraídas y verificadas. En la búsqueda, {no_ext} registros pertinentes "
+        f"quedaron como identificados y no extraídos, porque con la regla que se usaba al extraer no cambiaban la "
+        f"clasificación de su tipo; con la regla de cantidad podrían elevar el puntaje de los tipos con evidencia "
+        f"moderada o escasa, de modo que esos niveles son un mínimo.")
 
     d.h2("2.5 Triangulación")
     d.p("Cada hallazgo se construye contrastando la evidencia en tres planos: de fuentes (documentos normativos, "
@@ -2217,7 +2554,7 @@ def metodologia(d, C, H, V, P, FI):
     d.p("En las secciones 3 a 5, cada hallazgo es un párrafo del texto, en un recuadro. Su nota al pie indica su "
         "identificador (por ejemplo, D1-H1: hallazgo 1 de la pregunta D1), su nivel de confianza y las fuentes que lo "
         "respaldan; el detalle está en el Anexo 2. Cada numeral abre con la pregunta de evaluación que responde y "
-        "cierra con la respuesta. La figura siguiente adelanta el resultado de ese proceso: la valoración de las doce "
+        f"cierra con la respuesta. La figura siguiente adelanta el resultado de ese proceso: la valoración de las {NP_TXT} "
         "preguntas y la confianza de los hallazgos que sostienen cada una.")
     fig(d, FI, "valoracion", alt="Valoración de cada pregunta de evaluación y, por pregunta, un punto de color por "
         "cada hallazgo según su nivel de confianza: verde, sólido; ámbar, con respaldo parcial; rojo, indicio.")
@@ -2247,16 +2584,18 @@ def evidencia_34(d, C, H, P, FI, nombre_serv):
         f"relevancia de cada estrategia, y se incluyeron {C['rev_fuentes']} fuentes. Las búsquedas académicas aportaron "
         f"la mayoría de las fuentes incluidas; la búsqueda web y en portales, las evaluaciones peruanas.")
     hallazgo(d, H, "D3-H3")
-    d.p("Tres atributos describen la evidencia de cada tipo. La solidez indica cuánto respaldo tiene: sólida, moderada o "
-        "limitada, según el diseño de los estudios y lo comparable de su contexto. La dirección indica el sentido de los "
+    d.p("Tres atributos describen la evidencia de cada tipo. La cantidad indica cuánta evidencia se encontró, "
+        "ponderada por el diseño de los estudios y limitada a los de contexto comparable: abundante, moderada o "
+        "escasa. La dirección indica el sentido de los "
         "resultados: favorable, si todos van en el sentido esperado, o mixta, si hay resultados nulos o no concluyentes. "
         "La pertinencia indica si la evidencia mide el resultado que persigue el servicio (directa) o solo uno "
         "relacionado (parcial). Las reglas completas están en el numeral 2.4. La figura siguiente presenta los tres "
         "atributos por tipo.")
-    fig(d, FI, "solidez")
-    d.p(f"La figura muestra que la mayoría de los tipos tiene evidencia sólida o moderada y que la dirección mixta es la "
-        f"regla: incluso las intervenciones con respaldo sólido tienen estudios con resultados nulos. Los "
-        f"{C['rev_limitada']} tipos con evidencia limitada son los de menor respaldo para la nueva política.")
+    fig(d, FI, "cantidad_evidencia")
+    d.p(f"La figura muestra que la mayoría de los tipos tiene evidencia abundante o moderada y que la dirección mixta es "
+        f"la regla: incluso los tipos con más evidencia tienen estudios con resultados nulos. Los "
+        f"{C['rev_escasa']} tipos con evidencia escasa son los que menos respaldo tienen en la literatura revisada para "
+        f"la formulación de las políticas públicas.")
     filas = []
     for t, gg in me[me.incluida].groupby("Tipo", sort=True):
         dis = gg["Diseño del estudio"].value_counts()
@@ -2278,13 +2617,18 @@ def evidencia_34(d, C, H, P, FI, nombre_serv):
     dis_t = inc["Diseño del estudio"].value_counts()
     rs_, ex_, cu_ = (int(dis_t.get(k, 0)) for k in ("Revisión sistemática", "Experimental", "Cuasi experimental"))
     n_t = inc.groupby("Tipo").size()
-    t_max, t_min_sol = n_t.idxmax(), n_t[mt.loc[n_t.index, "Solidez"] == "Sólida"].idxmin()
-    contraste = (f"El número de estudios no decide la solidez: el {t_max} "
+    niv = mt.loc[n_t.index, "Cantidad de evidencia"]
+    t_max, t_min_ab = n_t.idxmax(), n_t[niv == "Abundante"].idxmin()
+    sin_comp = (mt.loc[t_max, "Revisiones sistemáticas comparables"]
+                + mt.loc[t_max, "Evaluaciones experimentales o cuasi experimentales comparables"]) == 0
+    contraste = (f"Contar estudios no basta: el {t_max} "
                  f"({str(mt.loc[t_max, 'Tipo de intervención']).lower()}) reúne la mayor cantidad ({int(n_t[t_max])}) y "
-                 f"su evidencia es {str(mt.loc[t_max, 'Solidez']).lower()}, mientras que el {t_min_sol} "
-                 f"({str(mt.loc[t_min_sol, 'Tipo de intervención']).lower()}) tiene evidencia sólida con "
-                 f"{int(n_t[t_min_sol])}. Lo que pesa es el diseño de los estudios y la calidad de su evidencia, según "
-                 f"las reglas del numeral 2.4. " if mt.loc[t_max, "Solidez"] != "Sólida" else "")
+                 f"su evidencia es {str(mt.loc[t_max, 'Cantidad de evidencia']).lower()}"
+                 + (", porque ninguna de sus revisiones o evaluaciones es de un contexto comparable" if sin_comp else "")
+                 + f", mientras que el {t_min_ab} ({str(mt.loc[t_min_ab, 'Tipo de intervención']).lower()}) tiene "
+                 f"evidencia abundante con {int(n_t[t_min_ab])}. Lo que pesa es el diseño de los estudios y lo comparable "
+                 f"de su contexto, según las reglas del numeral 2.4. "
+                 if mt.loc[t_max, "Cantidad de evidencia"] != "Abundante" else "")
     d.p(f"La tabla muestra de dónde viene el respaldo de cada tipo. De las {len(inc)} filas de evidencia incluidas, "
         f"{rs_} son revisiones sistemáticas, {ex_} evaluaciones experimentales y {cu_} cuasiexperimentales; las "
         f"{len(inc) - rs_ - ex_ - cu_} restantes son revisiones narrativas y estudios descriptivos. " + contraste +
@@ -2303,8 +2647,9 @@ def evidencia_34(d, C, H, P, FI, nombre_serv):
     d.p(f"Los estudios peruanos cubren pocos tipos de intervención ({tipos_peru}) y casi todos son evaluaciones "
         f"cuasiexperimentales; para los demás tipos, la aplicabilidad al Perú depende de estudios de otros países.")
     d.p("La evidencia se presenta a continuación por tipo de intervención, ordenada por objetivo prioritario. Para "
-        "cada tipo se describe qué es, qué servicios lo implementaron y cómo se espera que actúe sobre el modelo del "
-        "problema; luego, qué encontraron los estudios, de los de mayor peso a los del Perú, y, por último, el "
+        "cada tipo se describe qué es, a qué servicios corresponde y cómo se espera que actúe sobre el modelo del "
+        "problema; luego, qué encontraron los estudios, de los de mayor peso por su diseño (primero las revisiones "
+        "sistemáticas, luego las evaluaciones experimentales y cuasiexperimentales) a los del Perú, y, por último, el "
         "respaldo del conjunto y su implicancia para los servicios. Los resultados son los que registró la revisión, "
         "tomados del resumen de cada estudio.")
     op_de = {}
@@ -2314,13 +2659,17 @@ def evidencia_34(d, C, H, P, FI, nombre_serv):
         d.h3(f"Objetivo prioritario {opn}")
         for t in op_de[opn]:
             p1, p2, p3 = EV.parrafos_tipo(t, tip, mt, me, nombre_serv, None)
-            d._sin(d.p, (f"{t}. {mt.loc[t, 'Tipo de intervención']}. ", {"b": True}), p1)
+            par1 = d._sin(d.p, (f"{t}. {mt.loc[t, 'Tipo de intervención']}. ", {"b": True}), p1)
             d._sin(d.p, p2)
-            d._sin(d.p, p3)
+            par3 = d._sin(d.p, p3)
+            # observación de la DGIGND (2026-11-25, comentarios 1545 y 1546): la educación sexual integral y la Ley N.° 32535
+            if t in NOTA_LEY_TIPO:
+                d.nota_pie(par1, NOTA_LEY_TIPO[t])
+                d.nota_pie(par3, NOTA_PERTINENCIA)
     # los párrafos por tipo nombran todos los servicios: las menciones posteriores ya no repiten el nombre
     d.N.vistos |= {("serv", s) for s in nombre_serv}
     d.p("La revisión es rápida y no sistemática: no evalúa el riesgo de sesgo de cada estudio y su aplicabilidad al "
-        "Perú se valora caso por caso. Por eso, la solidez indica cuánto respaldo tiene la lógica causal de cada tipo "
+        "Perú se valora caso por caso. Por eso, la cantidad de evidencia indica cuánta literatura respalda la lógica causal de cada tipo "
         "de servicio, no el efecto esperado de los servicios de la PNIG.")
 
 
@@ -2411,7 +2760,7 @@ def anexos(d, C, H, P, F, E, nombre_serv):
             fuente_m = str(x.Fuente).replace("Informe LIO", "informe LIO").replace("Formulario de seguimiento",
                                                                                    "formulario de seguimiento")
             estructura = str(x["Descripción MEF"]).split(" | ")[-1].strip()
-            estructura = estructura[0] + estructura[1:].lower()
+            estructura = tildes_mef(estructura[0] + estructura[1:].lower())
             partes.append(f"Se identificó un monto de {monto(x['Monto reportado'])} reportado en el "
                           f"{fuente_m}{pag}, que coincide con el {str(x['Concepto MEF'])} {int(x['Año'])} de la "
                           f"{str(x['Nivel']).split(' (')[0].lower()} «{estructura}» en los datos del MEF"
@@ -2434,21 +2783,19 @@ def anexos(d, C, H, P, F, E, nombre_serv):
             [700, 1600, 1150, 960, 1450, 1250, 1916], size=15,
             fuente="Fuente: protocolos de los servicios (Anexo 10); MEF (2026); OGMEPGD (2026); MIMP (2020-2026). "
                    "Elaboración propia.",
+            nota="Las denominaciones de las metas, actividades y productos del MEF se transcriben con las tildes que "
+                 "omiten los datos abiertos.",
             rastro="REV_DOC_estado_implementacion_servicios.xlsx, hoja «Estado por servicio»; "
                    "REV_IND_3_verificacion_presupuestal.xlsx, hoja «Cifras verificadas»")
 
     # Anexo 4. Evidencia por tipo de intervención
     tip, mt, me = P["tip"], P["mt"], P["me"]
     d.h1("Anexo 4. Evidencia por tipo de intervención")
-    d.p("Para cada tipo de intervención, el anexo presenta los servicios de la PNIG que lo implementaron, sus entidades "
-        "responsables, la clasificación de su evidencia con el motivo que la explica y todos los estudios incluidos, "
-        "con su resultado principal. La regla de solidez es la del numeral 2.4: sólida, con al menos una revisión "
-        "sistemática favorable cuya evidencia no sea de calidad baja, o con dos evaluaciones experimentales o "
-        "cuasiexperimentales, todas favorables; moderada, con evaluaciones aisladas o revisiones con resultados mixtos "
-        "o de calidad baja; limitada, con solo estudios descriptivos, revisiones narrativas o estudios de contextos poco "
-        "comparables. Solo cuentan para la solidez moderada o sólida los estudios de contextos comparables: los de "
-        "países de ingreso alto y las revisiones cuyo resumen no informa el ámbito cuentan solo para la limitada. Por "
-        "eso un tipo con muchas revisiones puede quedar en «limitada» si todas son de contextos poco comparables. Las "
+    d.p("Para cada tipo de intervención, el anexo presenta los servicios de la PNIG que comprende, sus entidades "
+        "responsables, la clasificación de su evidencia con el puntaje que la explica y todos los estudios incluidos, "
+        f"con su resultado principal. La regla es la del numeral 2.4: {regla_evi()}. Los estudios de países de ingreso "
+        "alto y las revisiones cuyo resumen no informa el ámbito se registran, pero no suman; por eso un tipo con "
+        "muchas revisiones puede quedar con evidencia escasa si todas son de contextos poco comparables. Las "
         "referencias completas están en Referencias.")
     gi = g.set_index("Código")
     for t, x in tip.iterrows():
@@ -2457,7 +2804,7 @@ def anexos(d, C, H, P, F, E, nombre_serv):
         d.h3(f"{t}. {mt.loc[t, 'Tipo de intervención']}")
         d.p(("Servicios: ", {"b": True}), "; ".join(f"{s} ({nombre_serv[s]})" for s in servs) + ". ",
             ("Entidades responsables: ", {"b": True}), "; ".join(ents) + ". ",
-            ("Clasificación: ", {"b": True}), EV.motivo(me[me.Tipo == t], mt.loc[t, "Solidez"]) +
+            ("Clasificación: ", {"b": True}), EV.motivo(me[me.Tipo == t], mt.loc[t, "Cantidad de evidencia"]) +
             f" Dirección: {mt.loc[t, 'Dirección']}; pertinencia: {str(mt.loc[t, 'Pertinencia del resultado']).lower()}.",
             size=18)
         gg = me[(me.Tipo == t) & me.incluida]
@@ -2556,8 +2903,7 @@ def anexos(d, C, H, P, F, E, nombre_serv):
             if ind in dr.index:
                 d.p(frase_mapa(dr.loc[ind]))
             else:
-                d.p("La proporción de mujeres electas aumenta entre periodos en casi todos los departamentos, pero "
-                    "ninguno se acerca a la paridad.")
+                d.p("La proporción de mujeres electas aumenta entre periodos en casi todos los departamentos.")
             vistos.add(k)
     for k in F.index:
         if k.startswith("mapa_") and k not in vistos:
@@ -2598,8 +2944,8 @@ def anexos(d, C, H, P, F, E, nombre_serv):
             nota="Páginas del PDF de cada informe. El estado y la forma de ejecución responden a las preguntas p3.4 y "
                  "p3.5 de la Tabla A7.1 de CEPLAN (2024a). Estado: implementada, si la acción recomendada consta en un "
                  "documento posterior al informe; parcialmente implementada, si consta una parte; no implementada, si "
-                 "consta que el elemento recomendado no cambió; sin evidencia, si no consta medio de verificación (no se "
-                 "presume), y sin objeto, si la Ley N.° 32535 deja sin objeto la recomendación.",
+                 "consta que el elemento recomendado no cambió, y sin evidencia, si no consta medio de verificación (no se "
+                 "presume).",
             rastro="seguimiento_recomendaciones_previas.xlsx, hoja «Matriz» (columna «Rastro del medio de "
                    "verificación»)", nombrar=False)
 
@@ -2658,6 +3004,7 @@ def anexos(d, C, H, P, F, E, nombre_serv):
     b = P["base_ind"]
 
     def entidad_ind(e):
+        e = NOMBRES_ENTIDAD.get(str(e), str(e))
         partes = []
         for e0 in re.split(r"\s*/\s*", re.sub(r"\s*-\s*PCM$", "", str(e)).strip()):
             try:
@@ -2678,15 +3025,24 @@ def anexos(d, C, H, P, F, E, nombre_serv):
         "su fecha y su enlace de publicación cuando es público. Los que no tienen enlace público pueden solicitarse a la "
         "OGMEPGD del MIMP.")
     # los documentos sobre la propia nota metodológica no respaldan hallazgos y no se listan
+    # observación de la DGIGND (2026-11-25): sin los instrumentos internacionales no vinculantes ni el marco
+    # conceptual del enfoque de igualdad de oportunidades, que ya no respaldan hallazgos
+    fuera = re.compile(r"Plataforma de Acción de Beijing|Agenda 2030|Estrategia de Montevideo|Observaciones finales "
+                       r"sobre el noveno informe|Marco conceptual del enfoque de igualdad de oportunidades")
     docs = [x for x in R.documentos_respaldo(REGISTRO, INVENTARIO, ENLACES)
-            if not S.INTERNOS.search(x["documento"] + " " + x["norma"])]
+            if not S.INTERNOS.search(x["documento"] + " " + x["norma"]) and not fuera.search(x["documento"])]
     filas, grupos_idx, sec_prev = [], [], None
     for x in docs:
         if x["seccion"] != sec_prev:
             grupos_idx.append(len(filas))
             filas.append([re.sub(r"^\d+[a-z]?\.\s*", "", x["seccion"]), "", "", ""])
             sec_prev = x["seccion"]
-        filas.append([x["documento"], x["norma"], x["fecha"], [(x["url"], {"url": x["url"]})] if x["url"] else x["via"]])
+        # revisión de la DGIGND (25-11-2026): la ayuda memoria de la CONAIG se describe hasta 2025, el periodo evaluado
+        norma = x["norma"].replace("de la instalación (2021) a la primera sesión de 2026 (12 de junio)",
+                                   "de la instalación (2021) al 2025").replace("acuerdos con AURORA",
+                                                                              "acuerdos con AURORA, hoy Warmi Ñan,")
+        documento = x["documento"].replace("acuerdos con AURORA", "acuerdos con AURORA, hoy Warmi Ñan,")
+        filas.append([documento, norma, x["fecha"], [(x["url"], {"url": x["url"]})] if x["url"] else x["via"]])
     d.tabla(["Documento", "Norma o versión", "Fecha", "Enlace o vía de consulta"], filas, [3400, 1700, 1000, 2926],
             size=12, grupos=tuple(grupos_idx), fuente="Fuente: elaboración propia.", nombrar=False)
     d.p("Además, el anexo técnico entrega los libros de análisis que cita el Anexo 2, con estos nombres: "
@@ -2694,8 +3050,11 @@ def anexos(d, C, H, P, F, E, nombre_serv):
 
     # Anexo 11. Glosario
     d.h1("Anexo 11. Glosario")
-    d.tabla(["Término", "Definición"], [[t, df] for t, df in sorted(R.GLOSARIO, key=lambda x: x[0].lower())],
-            [2400, 6626], size=16, nombrar=False)
+    # observación de la DGIGND (2026-11-25): fuente de cada definición
+    d.tabla(["Término", "Definición", "Fuente"],
+            [[t, df, R.FUENTE_GLOSARIO.get(t, "Definición de esta evaluación")]
+             for t, df in sorted(R.GLOSARIO, key=lambda x: x[0].lower())],
+            [2200, 5126, 1700], size=16, nombrar=False)
 
 
 def paginas_pdf(docx_path):

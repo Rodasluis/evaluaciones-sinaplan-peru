@@ -21,6 +21,8 @@ ENTIDADES = {
     "ANA": "Autoridad Nacional del Agua", "COFOPRI": "Organismo de Formalización de la Propiedad Informal",
     "FONDEPES": "Fondo Nacional de Desarrollo Pesquero", "INEI": "Instituto Nacional de Estadística e Informática",
     "INPE": "Instituto Nacional Penitenciario", "JNE": "Jurado Nacional de Elecciones",
+    "JUNTOS": "Programa Nacional de Apoyo Directo a los Más Pobres (Juntos)",
+    "SENCICO": "Servicio Nacional de Capacitación para la Industria de la Construcción",
     "MEF": "Ministerio de Economía y Finanzas", "MIDAGRI": "Ministerio de Desarrollo Agrario y Riego",
     "MIDIS": "Ministerio de Desarrollo e Inclusión Social", "MIMP": "Ministerio de la Mujer y Poblaciones Vulnerables",
     "MINAM": "Ministerio del Ambiente", "MINCETUR": "Ministerio de Comercio Exterior y Turismo",
@@ -68,7 +70,6 @@ ABREVIATURAS = {
     "DGIGND": "Dirección General de Igualdad de Género y No Discriminación (MIMP)",
     "DGTEG": "Dirección General de Transversalización del Enfoque de Género (MIMP, hasta el ROF de 2023)",
     "DPPDM": "Dirección de Promoción y Protección de los Derechos de las Mujeres (MIMP)",
-    "D.S.": "Decreto supremo",
     "DVMM": "Despacho Viceministerial de la Mujer",
     "ENA": "Encuesta Nacional Agropecuaria",
     "ENAHO": "Encuesta Nacional de Hogares",
@@ -98,7 +99,6 @@ ABREVIATURAS = {
     "PNIG": "Política Nacional de Igualdad de Género",
     "POI": "Plan Operativo Institucional",
     "RC": "Reporte de cumplimiento de la PNIG",
-    "R.M.": "Resolución ministerial",
     "ROF": "Reglamento de Organización y Funciones",
     "RPCD": "Resolución de Presidencia de Consejo Directivo (CEPLAN)",
     "RS": "Reporte de seguimiento de la PNIG",
@@ -147,7 +147,7 @@ GLOSARIO = [
     ("PIM", "Presupuesto institucional modificado: presupuesto actualizado de una entidad o una meta, después de las "
      "modificaciones del año."),
     ("Protocolo de servicio", "Norma de la entidad responsable que fija los estándares de cumplimiento y los "
-     "indicadores de un servicio de la Política, conforme a la R.M. N.° 116-2021-MIMP."),
+     "indicadores de un servicio de la Política, conforme a la Resolución Ministerial N.° 116-2021-MIMP."),
     ("Razón mujeres/hombres", "Cociente entre el valor de las mujeres y el de los hombres. Menor que 1 indica que las "
      "mujeres están por debajo de los hombres; 1, paridad."),
     ("Segmento", "Fragmento de texto de un reporte o de una entrevista que trata un solo tema y recibe uno o más "
@@ -155,10 +155,22 @@ GLOSARIO = [
     ("Servicio", "Prestación que una entidad entrega a la población para cumplir un lineamiento de la Política."),
     ("Situación futura deseada", "Situación que la Política se proponía alcanzar al 2030, expresada en enunciados con "
      "metas."),
-    ("Solidez de la evidencia", "Grado de respaldo de la evidencia sobre un tipo de intervención: sólida, moderada, "
-     "limitada o sin evidencia identificada (numeral 2.4 y Anexo 4)."),
+    ("Cantidad de evidencia", "Puntaje de los estudios de contexto comparable sobre un tipo de intervención, "
+     "ponderados por su diseño: abundante, moderada, escasa o sin evidencia identificada (definición de esta "
+     "evaluación, numeral 2.4 y Anexo 4)."),
     ("Triangulación", "Contraste de un hallazgo entre fuentes, métodos y actores distintos."),
 ]
+
+# Fuente de las definiciones del glosario que siguen una norma, una guía o un reporte oficial (observación de la
+# DGIGND del 25-11-2026); las demás son definiciones de esta evaluación
+FUENTE_GLOSARIO = {
+    "Avance de un indicador": "Reporte de cumplimiento 2025 de la PNIG (MIMP, 2026a), Anexo 01, p. 16",
+    "Nivel de avance": "Reporte de cumplimiento 2025 de la PNIG (MIMP, 2026a), Anexo 01, p. 16",
+    "Coeficiente de variación": "INEI (2025a), p. 178",
+    "Derogación tácita": "Código Civil, Título Preliminar, artículo I; MIMP (2026e)",
+    "Protocolo de servicio": "Resolución Ministerial N.° 116-2021-MIMP",
+    "Situación futura deseada": "Documento de la PNIG (MIMP, 2019), p. 20",
+}
 
 
 def documentos_respaldo(registro, inventario, enlaces):
@@ -230,6 +242,9 @@ REFERENCIAS = [
     ("Centro Nacional de Planeamiento Estratégico [CEPLAN]. (2024a). Guía para el seguimiento y evaluación de "
      "políticas nacionales y planes del SINAPLAN. Aprobada por Resolución de Presidencia de Consejo Directivo N.° "
      "0056-2024-CEPLAN/PCD.", None),
+    ("Centro Nacional de Planeamiento Estratégico [CEPLAN]. (2024b). Guía de políticas nacionales. Aprobada por "
+     "Resolución de Presidencia de Consejo Directivo N.° 113-2024/CEPLAN/PCD.",
+     "https://www.gob.pe/institucion/ceplan/informes-publicaciones/6088033"),
     ("Centro Nacional de Planeamiento Estratégico [CEPLAN]. (2024c). Guía para la elaboración de indicadores de "
      "políticas nacionales y planes estratégicos.", None),
     ("Centro Nacional de Planeamiento Estratégico [CEPLAN]. (2026). Informe N.° 000006-2026-CEPLAN-DNCP-LTF: "
@@ -317,11 +332,8 @@ REFERENCIAS = [
      "(2026). Ayuda memoria [documento interno con las sesiones y los acuerdos de la comisión de 2021 a junio de "
      "2026].", None),
     ("Ministerio de la Mujer y Poblaciones Vulnerables [MIMP], Dirección General de Igualdad de Género y No "
-     "Discriminación [DGIGND]. (2026a). Ejecución presupuestal 2019 al 2026 de la actividad 5001072 «Promoción de la "
+     "Discriminación [DGIGND]. (2026). Ejecución presupuestal 2019 al 2026 de la actividad 5001072 «Promoción de la "
      "mujer», por finalidad y específica de gasto [base de datos remitida para esta evaluación].", None),
-    ("Ministerio de la Mujer y Poblaciones Vulnerables [MIMP], Dirección General de Igualdad de Género y No "
-     "Discriminación [DGIGND]. (2026b). Marco conceptual del enfoque de igualdad de oportunidades entre mujeres y "
-     "hombres (versión final). 16 de setiembre de 2026.", None),
     ("Oficina General de Monitoreo, Evaluación de Políticas y Gestión Descentralizada [OGMEPGD], MIMP. (2023-2025). "
      "Formulario de seguimiento de la Política Nacional de Igualdad de Género: reportes anuales de las entidades "
      "responsables [base de datos]. Sistema de Seguimiento de Políticas de la OMEP.", None),

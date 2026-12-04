@@ -180,16 +180,17 @@ def resultados_instrumentos(d):
     evi = _libro(rev_evi, "Matriz por tipo")
     if evi is not None:
         tablas += 1
-        d.leyenda("Solidez de la evidencia por tipo de intervención")
-        d.tabla(["Tipo de intervención", "Servicios", "Solidez", "Plausibilidad"],
-                evi[["Tipo de intervención", "Servicios", "Solidez", "Plausibilidad"]].values.tolist(),
+        d.leyenda("Cantidad de evidencia por tipo de intervención")
+        d.tabla(["Tipo de intervención", "Servicios", "Cantidad", "Plausibilidad"],
+                evi[["Tipo de intervención", "Servicios", "Cantidad de evidencia", "Plausibilidad"]].values.tolist(),
                 [3400, 1626, 1600, 2400], size=16)
         d.fuente(f"Fuente: libro {rev_evi.PUBLICO}. Elaboración propia.")
-        n = evi.Solidez.value_counts()
+        n = evi["Cantidad de evidencia"].value_counts()
         d.p(f"De los {len(evi)} tipos de intervención en que se agrupan los servicios, "
             + lista_es([f"{v} {_v(v, 'tiene', 'tienen')} evidencia {k.lower()}" if not k.startswith("Sin") else
                         f"{v} {_v(v, 'no tiene', 'no tienen')} evidencia identificada" for k, v in n.items()])
-            + ", según los estudios incluidos en la revisión de evidencia y su comparabilidad con el contexto peruano.")
+            + ", según el número y el diseño de los estudios incluidos de contexto comparable (puntaje de la escala "
+              "cantidad_evidencia).")
     ali = _libro(rev_ali, "Coherencia por objetivo")
     if ali is not None:
         tablas += 1

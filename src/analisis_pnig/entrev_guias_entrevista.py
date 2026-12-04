@@ -447,10 +447,12 @@ def preguntas(C):
         q(5, t, tipo="Anexo 4", codigos="I1.BP; I5.SOST; I5.AJSERV")
     q(5, "¿Qué recomendación priorizaría?", prioridad="B", codigos="I1.BP; I5.SOST; I5.AJSERV",
       evidencia=PASA_A_REPREGUNTA)
-    lim = [t[1].lower() for t in C["rev_lim"]]
-    q(5, f"La revisión de evidencia encontró respaldo sólido para {C['rev_sólida']} de {C['rev_tipos']} tipos de "
-      f"servicio y respaldo limitado para {lista_es(lim)}. ¿Qué servicios considera prioritario conservar y cuáles "
-      f"requerirían una evaluación antes de mantenerse?", codigos="I5.AJSERV; I1.BP", contrasta="D3-H3",
+    # texto de la pregunta tal como se aplicó (4 y 5 de noviembre de 2026), con la escala de solidez de entonces; la
+    # revisión de evidencia la reemplazó después por la cantidad de evidencia (ADR-021)
+    q(5, "La revisión de evidencia encontró respaldo sólido para 13 de 24 tipos de servicio y respaldo limitado para "
+      "atención y prevención del hostigamiento sexual laboral, tratamiento de agresores sexuales y estadísticas y "
+      "estudios de género. ¿Qué servicios considera prioritario conservar y cuáles requerirían una evaluación antes de "
+      "mantenerse?", codigos="I5.AJSERV; I1.BP", contrasta="D3-H3",
       evidencia=f"REV_EVI ({C.origen['rev_tipos']}).")
     q(5, "¿Conoce evaluaciones, estudios o sistematizaciones del MIMP o de las entidades responsables sobre los "
       "servicios de la PNIG que no estén publicados y que el equipo evaluador pueda revisar?", prioridad="B",

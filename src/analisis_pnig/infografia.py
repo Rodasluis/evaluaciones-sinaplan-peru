@@ -1,8 +1,9 @@
-"""Infografía de la evaluación de cierre de la PNIG (2019–2025): dos caras A4, estilo del MIMP Lab (pedido del usuario
+"""Infografía de la evaluación de la PNIG (2019–2025): dos caras A4, estilo del MIMP Lab (pedido del usuario
 del 2026-11-17, ADR-016).
 
-Cara 1: qué se evaluó y cómo, resultados clave y valoración de las doce preguntas.
-Cara 2: hallazgos principales, transición normativa y recomendaciones.
+Cara 1: qué se evaluó y cómo, resultados clave y valoración de las preguntas.
+Cara 2: hallazgos principales, lecciones aprendidas y recomendaciones (sin la transición normativa, por observación
+de la DGIGND del 25-11-2026).
 
 Las cifras se leen de las mismas fuentes que el informe (sintesis_hallazgos.cifras(), hallazgos, valoraciones y
 recomendaciones de informe_cierre), para que coincidan con el informe y las presentaciones. El HTML es autocontenido
@@ -142,8 +143,8 @@ def cabecera():
 
 
 def cierre(n):
-    return (f'<div class="pie"><span>Fuente: informe de evaluación de cierre de la PNIG (2019–2025), OGMEPGD, MIMP, '
-            f'noviembre de 2026. Elaboración: OMEP.</span><span>{n} / 2</span></div>'
+    return (f'<div class="pie"><span>Fuente: informe de evaluación de la PNIG (2019–2025), OGMEPGD, MIMP, '
+            f'diciembre de 2026. Elaboración: OMEP.</span><span>{n} / 2</span></div>'
             f'<div class="franja"><span style="background:{PETROL}"></span><span style="background:{TEAL}"></span>'
             f'<span style="background:{GOLD}"></span></div>')
 
@@ -157,12 +158,9 @@ def construir():
     documentos = len(pd.read_csv("docs/fuentes/inventario_fuentes.csv"))
     conf = pd.Series([h["confianza"] for h in H]).value_counts()
     sin_prot = n - C["serv_prot_si"]
-    ses = sum(len(f) for a, f, _ in FIGI.SESIONES_CONAIG if a <= 2025)
-    mc = C["mic_conc"]
-    disp = int(C["mic_norma"]["Disposiciones revisadas"].sum())
-    m5 = C["mac5"]
-    conc_div = int(m5.loc["Conceptual", "Divergencia"])
-    conc_tot = int(m5.loc["Conceptual", ["Continuidad", "Precisión", "Divergencia"]].sum())
+    # sesiones dentro de la vigencia del decreto de la CONAIG (hasta el 25 de diciembre de 2025)
+    ses = sum(FIGI.en_vigencia_conaig(a, f) for a, fs, _ in FIGI.SESIONES_CONAIG for f in fs)
+    lecciones = IC._listas(C)[1]
     red, sinc, amp = len(C["brechas_reduce"]), len(C["brechas_sincambio"]), len(C["brechas_amplia"])
     parc = sum(v[0] == "Parcial" for v in V.values())
     insu = sum(v[0] == "Insuficiente" for v in V.values())
@@ -191,15 +189,16 @@ def construir():
     cara1 = f"""
 <section class="pagina">
 {cabecera()}
-<div class="titulo"><h1>Evaluación de cierre de la Política Nacional de Igualdad de Género (PNIG), 2019–2025</h1>
-<p>Infografía de resultados · OGMEPGD, Ministerio de la Mujer y Poblaciones Vulnerables · Noviembre de 2026</p></div>
+<div class="titulo"><h1>Evaluación de la Política Nacional de Igualdad de Género (PNIG), 2019–2025</h1>
+<p>Infografía de resultados · OGMEPGD, Ministerio de la Mujer y Poblaciones Vulnerables · Diciembre de 2026</p></div>
 {h2("Qué se evaluó y cómo", TEAL)}
 <div class="tarjeta" style="margin-bottom:3mm">{e(
-        "La evaluación de cierre revisa el diseño y la implementación de la PNIG (D.S. N.° 008-2019-MIMP) en todo su "
-        "periodo de vigencia, de 2019 a 2025, como insumo para la política que la sustituye en el marco de la Ley N.° "
-        f"32535. La Política se organizó en 6 objetivos prioritarios, {C['lin_total']} lineamientos y {n} servicios.")}</div>
+        "La evaluación revisa el diseño y la implementación de la PNIG (Decreto Supremo N.° 008-2019-MIMP) en "
+        "todo su periodo de vigencia, de 2019 a 2025, para que sus lecciones retroalimenten la formulación de las "
+        f"políticas públicas. La Política se organizó en 6 objetivos prioritarios, {C['lin_total']} lineamientos y {n} "
+        "servicios.")}</div>
 <div class="fila" style="grid-template-columns:repeat(4,1fr)">
-{cifra("12", "preguntas de evaluación: 7 de diseño y 5 de implementación", TEAL)}
+{cifra(str(IC.NP), f"preguntas de evaluación: {IC.NP_D} de diseño y {IC.NP - IC.NP_D} de implementación", TEAL)}
 {cifra(str(documentos), "documentos revisados: normas, planes e informes", VIOLET)}
 {cifra(str(C["rev_fuentes"]), "estudios sobre la eficacia de los servicios", GREEN)}
 {cifra(str(len(H)), f"hallazgos: {conf.get('Sólido', 0)} sólidos, {conf.get('Con respaldo parcial', 0)} con respaldo parcial y {conf.get('Indicio', 0)} indicios", PETROL)}
@@ -211,17 +210,17 @@ reportes de las entidades, coherencia y alineamiento, indicadores y recursos, y 
 <div class="tarjeta"><b style="color:{PETROL}">Implementación de los {n} servicios</b>{barra}{ley_serv}
 <p class="nota">Implementado: dos de tres componentes (protocolo aprobado, recursos en el MEF e indicadores con
 valor) y ejecución en 2024 o 2025. {sin_prot} de {n} servicios siguieron sin protocolo aprobado.</p></div>
-<div class="tarjeta"><b style="color:{PETROL}">Las {C["brechas_n"]} brechas del diagnóstico persisten</b>{cuadros}{ley_br}
+<div class="tarjeta"><b style="color:{PETROL}">Las {C["brechas_n"]} brechas del diagnóstico no se cerraron</b>{cuadros}{ley_br}
 <p class="nota">La ampliación (trabajo no remunerado) surge de una comparación indicativa, porque la encuesta cambió.</p></div>
 </div>
 <div class="fila" style="grid-template-columns:1.35fr 1fr;margin-top:3mm">
 <div class="tarjeta"><b style="color:{PETROL}">{C["op_mejora"]} de {C["op_ind"]} indicadores de objetivo prioritario mejoraron frente a su línea de base</b>{puntos}
 <p class="nota">El reporte oficial no tuvo valor 2025 para {C["op_sinvalor_2025"]} de los {C["op_ind"]}; al ritmo
-observado, solo la meta de embarazo adolescente se alcanzaría al 2030.</p></div>
+observado, solo la meta de embarazo adolescente se habría alcanzado al 2030.</p></div>
 <div class="tarjeta cifra" style="border-left-color:{VIOLET}"><div class="n" style="color:{VIOLET}">{ses}</div>
-<div class="t">{e(f"sesiones ordinarias de la CONAIG entre 2021 y 2025; su acuerdo más reiterado, culminar los protocolos pendientes, no se cumplió")}</div></div>
+<div class="t">{e("sesiones ordinarias de la CONAIG entre julio de 2021 y el 25 de diciembre de 2025; su acuerdo más reiterado, culminar los protocolos pendientes, no se cumplió")}</div></div>
 </div>
-{h2("Valoración de las doce preguntas", VIOLET)}
+{h2(f"Valoración de las {IC.NP_TXT} preguntas", VIOLET)}
 {preguntas}
 <div class="ley" style="margin-top:2mm"><span><i style="background:{VALOR['Parcial']}"></i><b>{parc}</b> parciales</span>
 <span><i style="background:{VALOR['Insuficiente']}"></i><b>{insu}</b> insuficiente (calidad de los indicadores)</span>
@@ -231,38 +230,25 @@ observado, solo la meta de embarazo adolescente se alcanzaría al 2030.</p></div
 
     # ----- cara 2 -----
     diseno = [
-        f"Las {C['brechas_n']} brechas del diagnóstico persisten al cierre: el diagnóstico conserva vigencia empírica, "
-        "pero su modelo del problema era incompatible con la Ley N.° 32535, según la OGAJ.",
+        f"Las {C['brechas_n']} brechas del diagnóstico no se cerraron: {red} se redujeron, {sinc} no cambiaron de "
+        f"forma significativa y {amp} se amplió, en una comparación indicativa.",
         f"La cadena causal estuvo casi completa: {C['lin_total'] - len(C['lin_sin_serv'])} de {C['lin_total']} "
         f"lineamientos tuvieron servicio.",
-        f"Las fichas de los indicadores incumplieron atributos críticos y {C['serv_sin_ind_vig']} servicios no tuvieron "
-        f"indicador aprobado.",
-        f"El nuevo marco diverge en lo conceptual ({conc_div} de {conc_tot} conceptos), pero los servicios se "
-        f"trasladan casi completos.",
+        f"{C['ficha_lb_nc']} de {C['fichas_total']} fichas de indicador no tenían línea de base y "
+        f"{C['serv_sin_ind_vig']} servicios no tuvieron indicador aprobado.",
+        f"La evidencia es abundante para {C['rev_abundante']} de los {C['rev_tipos']} tipos de intervención en que se "
+        f"agruparon los servicios.",
     ]
     implementacion = [
-        f"{C['serv_impl']} de {n} servicios estuvieron implementados y {C['serv_parc']} lo estuvieron parcialmente; el OP2 no "
-        f"tuvo servicios implementados.",
-        f"Los indicadores con valor mostraron avances mixtos y {C['op_sinvalor_2025']} de {C['op_ind']} no tuvieron valor "
-        f"oficial 2025.",
-        "La ejecución presupuestal fue alta, pero según la DGIGND la conducción no contó con los recursos necesarios.",
-        "La CONAIG funcionó con regularidad formal, pero con baja asistencia de los titulares.",
+        f"{C['serv_impl']} de {n} servicios estuvieron implementados, {C['serv_parc']} lo estuvieron parcialmente y "
+        f"{C['serv_noimpl']} no se implementaron.",
+        f"{C['op_sinvalor_2025']} de {C['op_ind']} indicadores de objetivo prioritario no tuvieron valor oficial 2025.",
+        "La DPIGND, a cargo de la conducción desde 2023, ejecutó casi todo su presupuesto, pero según la DGIGND la "
+        "conducción no contó con los recursos necesarios.",
+        "La CONAIG funcionó con regularidad formal, pero en la mayoría de sus sesiones participaron los "
+        "representantes alternos y no los titulares.",
         "La rotación de personal es la brecha de capacidad más persistente.",
     ]
-    hitos = [
-        ("24 de diciembre de 2025", "Se publica la Ley N.° 32535, que deroga la Ley N.° 28983.", PETROL),
-        ("25 de diciembre de 2025", "La PNIG pierde vigencia, según el criterio de la OGAJ.", "#d03b3b"),
-        ("16 de setiembre de 2026", "La OGAJ opina que las normas siguen vigentes y pide identificar lo incompatible.",
-         GRIS),
-        ("9 de noviembre de 2026", f"La DGIGND, la DPIGND y la DTEG marcan como incompatibles {disp} disposiciones.",
-         VIOLET),
-        ("11 de noviembre de 2026", "La OGAJ revisa su criterio: la PNIG, el PEMIG y la CONAIG perdieron vigencia.",
-         "#d03b3b"),
-        ("25 de diciembre de 2026", "Vence la adecuación de los instrumentos de las entidades.", TEAL),
-        ("31 de diciembre de 2026", "Vence la comunicación de la derogación tácita (Ley N.° 31772).", TEAL),
-    ]
-    linea = '<div class="linea">' + "".join(
-        f'<div style="--c:{c}"><span class="f">{e(f)}</span><br>{e(t)}</div>' for f, t, c in hitos) + "</div>"
     grupos = {}
     for r in recs:
         tema, sub = r[0].split(":", 1)
@@ -280,20 +266,10 @@ observado, solo la meta de embarazo adolescente se alcanzaría al 2030.</p></div
 <div class="tarjeta"><div class="cab" style="background:{TEAL}">Diseño de la Política</div>{lista(diseno, TEAL)}</div>
 <div class="tarjeta"><div class="cab" style="background:{GREEN}">Implementación</div>{lista(implementacion, GREEN)}</div>
 </div>
-{h2("Transición normativa", "#d03b3b")}
+{h2("Lecciones aprendidas", PETROL)}
 <div class="fila" style="grid-template-columns:1fr 1fr">
-<div class="tarjeta">{linea}</div>
-<div class="tarjeta">{lista([
-        "No hay vacío normativo: las obligaciones de incorporar el enfoque, prestar los servicios y reportar su "
-        "cumplimiento nacen de la Ley N.° 32535 y, en violencia, de la Ley N.° 30364.",
-        f"La matriz de incompatibilidades de la DPIGND coincide con la clasificación de esta evaluación en "
-        f"{int(mc['Coinciden'])} de {int(mc['Servicios'])} servicios: la mayoría puede continuar con sustento en la "
-        "ley; los de educación sexual integral se rediseñan.",
-        "Los protocolos aprobados conservan su vigencia; los mecanismos y los Oficiales para la Igualdad quedan sin "
-        "mandato reglamentario.",
-        "La Ley N.° 32535 dispuso una nueva política en reemplazo de la PNIG; las funciones de la CONAIG, cuyo objeto "
-        "se agotó, requieren un nuevo mecanismo de articulación.",
-    ], "#d03b3b")}</div>
+<div class="tarjeta">{lista(lecciones[:(len(lecciones) + 1) // 2], PETROL)}</div>
+<div class="tarjeta">{lista(lecciones[(len(lecciones) + 1) // 2:], PETROL)}</div>
 </div>
 {h2(f"Recomendaciones ({len(recs)})", VIOLET)}
 {rec_html}
@@ -301,7 +277,7 @@ observado, solo la meta de embarazo adolescente se alcanzaría al 2030.</p></div
 {h2("Productos de la evaluación", GOLD)}
 <div class="fila" style="grid-template-columns:repeat(3,1fr)">
 {"".join(f'<div class="tarjeta"><b style="color:{PETROL}">{e(f)}</b><br>{e(x)}</div>' for f, x in [
-        ("Informe de evaluación de cierre", "Hallazgos con su respaldo y su confianza, conclusiones por pregunta y "
+        ("Informe de evaluación", "Hallazgos con su respaldo y su confianza, conclusiones por pregunta y "
          f"{len(recs)} recomendaciones."),
         ("Anexo técnico", "Libros de análisis, rastro de cada hallazgo, instrumentos y código para replicar la "
          "evaluación."),
@@ -310,7 +286,7 @@ observado, solo la meta de embarazo adolescente se alcanzaría al 2030.</p></div
 </div>
 {cierre(2)}
 </section>"""
-    return (f'<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Infografía: evaluación de cierre de la '
+    return (f'<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Infografía: evaluación de la '
             f'PNIG</title><style>{CSS}</style></head><body>{cara1}{cara2}</body></html>')
 
 

@@ -219,59 +219,72 @@ def cadena(D):
 # ---------------------------------------------------------------------------------------------------------------
 # F14. Mapa de los 52 servicios por OP y lineamiento con su estado de implementación
 def mapa_servicios(D, ops):
+    """Una matriz por OP: cada servicio, agrupado por lineamiento, con un check en cada criterio de la escala de
+    implementación que cumple y su estado asignado (pedido del usuario del 2026-12-01: antes, distintivos de protocolo e
+    indicador vigente, que no son los criterios de la escala)."""
     srv, grd = D["srv"], D["grd"]
     srv = srv.assign(lin=srv.codigo_corto.str.rsplit(".", n=1).str[0])
+    criterios = [("Protocolo aprobado", lambda g, r: g["Protocolo aprobado"] == "Sí"),
+                 ("Recursos identificables", lambda g, r: g["Asignación presupuestal identificable"] == "Sí"),
+                 ("Indicador con valor reportado", lambda g, r: pd.notna(g["Años con valor reportado"])),
+                 ("Ejecución en 2019–2025", lambda g, r: g["Ejecución en 2019–2025 (final)"] == "Sí"),
+                 ("Ejecución en 2024 o 2025", lambda g, r: g["Ejecución en 2024 o 2025 (final)"] == "Sí")]
+    cab = ('<div class="fr hd"><div class="col-t">Servicio</div>'
+           + "".join(f'<div class="col-t c">{e(n)}</div>' for n, _ in criterios)
+           + '<div class="col-t">Estado asignado</div></div>')
     bloques = []
     for o in ops:
         s = srv[srv.op == f"OP.0{o[-1]}"]
-        filas = []
-        for lin, g in s.groupby("lin", sort=False):
-            nombre_lin = D["lin"][lin]
-            tiles = []
-            for _, r in g.iterrows():
-                st = grd.loc[r.codigo_corto, "Estado asignado (preliminar)"]
-                prot = grd.loc[r.codigo_corto, "Protocolo aprobado"] == "Sí"
-                ind = "ISS" in r.indicadores
+        filas = ""
+        for lin, gl in s.groupby("lin", sort=False):
+            filas += f'<div class="ln"><b>{e(lin)}</b> {e(D["lin"][lin])}</div>'
+            for _, r in gl.iterrows():
+                g = grd.loc[r.codigo_corto]
+                st = g["Estado asignado (preliminar)"]
+                celdas = ""
+                for nombre, cumple in criterios:
+                    if cumple(g, r):
+                        celdas += '<div class="c"><span class="ok">✓</span></div>'
+                    elif nombre.startswith("Indicador") and "ISS" in r.indicadores:
+                        celdas += '<div class="c"><span class="sv">aprobado, sin valor</span></div>'
+                    else:
+                        celdas += '<div class="c"><span class="no"></span></div>'
                 nombre = re.sub(r"\s+", " ", r.servicio).strip()
-                badges = (f'<span class="bd {"on" if prot else ""}">Protocolo</span>'
-                          f'<span class="bd {"on" if ind else ""}">Indicador</span>')
-                tiles.append(f'<div class="tl"><div class="cd"><span class="es" style="background:{ESTADO[st]}"></span>'
-                             f'{e(r.codigo_corto)}</div><div class="nm">{e(nombre)}</div>'
-                             f'<div class="bs">{badges}</div></div>')
-            filas.append((lin, nombre_lin, tiles))
-        # un OP con un solo servicio por lineamiento (OP5) va en columnas, para no dejar la figura vacía a la derecha
-        if len(ops) == 1 and max(len(t) for _, _, t in filas) == 1 and len(filas) > 2:
-            # dos filas comunes (nombre del lineamiento y tarjeta), para que las tarjetas queden alineadas
-            cuerpo_op = (f'<div class="lc" style="grid-template-columns:repeat({len(filas)},1fr)">'
-                         + "".join(f'<div class="lt">{"<b>" + e(lin) + "</b> " + e(nl)}</div>{t[0]}'
-                                   for lin, nl, t in filas) + '</div>')
-        else:
-            cuerpo_op = "".join(f'<div class="ln"><div class="lt"><b>{e(lin)}</b> {e(nl)}</div>'
-                                f'<div class="ts">{"".join(t)}</div></div>' for lin, nl, t in filas)
+                filas += (f'<div class="fr"><div class="sn"><b>{e(r.codigo_corto)}</b><span>{e(nombre)}</span></div>'
+                          f'{celdas}<div class="st"><span class="es" style="background:{ESTADO[st]}"></span>'
+                          f'{e(st)}</div></div>')
         bloques.append(f'<div class="ob"><div class="oh" style="background:{OP[o]}"><b>{o}</b> {e(op_corto(D, o))}'
-                       f'</div>{cuerpo_op}</div>')
+                       f'</div>{cab}{filas}</div>')
     ley = leyenda([(k, v) for k, v in ESTADO.items()])
     cuerpo = ("".join(bloques) + ley +
-              '<div class="nota">Punto junto al código: estado de implementación asignado en la revisión documental. «Protocolo» resaltado: '
-              'protocolo aprobado al 31-12-2025; «Indicador» resaltado: indicador vigente.'
+              '<div class="nota">✓: el servicio cumple el criterio. Implementado: al menos dos de los tres componentes '
+              '(protocolo aprobado, recursos identificables e indicador con valor reportado) y ejecución en 2024 o 2025; '
+              'implementado parcialmente: ejecución en algún año con dos o más componentes faltantes, o sin ejecución '
+              'en 2024 ni 2025; no implementado: sin ejecución en el periodo o solo acciones preparatorias (numeral 2.4). '
+              '«Aprobado, sin valor»: indicador aprobado con el protocolo que no tuvo valor reportado, por lo que no '
+              'cuenta como componente. La ejecución considera la lectura cualitativa de los informes LIO (Anexo 3).'
               + (' El lineamiento 3.2 no tuvo servicio.' if 'OP3' in ops else '') + '</div>')
     css = f"""
 .ob{{margin-bottom:12px}}
-.oh{{color:#fff;font-size:13px;border-radius:6px;padding:6px 10px}}
+.oh{{color:#fff;font-size:13px;border-radius:6px;padding:6px 10px;margin-bottom:4px}}
 .oh b{{margin-right:6px}}
-.ln{{display:grid;grid-template-columns:170px 1fr;gap:8px;margin-top:6px;align-items:start}}
-.lt{{font-size:11px;color:{TINTA2};line-height:1.25;padding-top:4px}}
-.lt b{{color:{TINTA}}}
-.ts{{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}}
-.lc{{display:grid;grid-template-rows:auto auto;grid-auto-flow:column;column-gap:8px;row-gap:5px;margin-top:6px}}
-.tl{{background:#f7f7f4;border-radius:6px;padding:6px 7px;min-height:86px;display:flex;flex-direction:column}}
-.cd{{font-size:12px;font-weight:bold;display:flex;align-items:center;gap:5px}}
+.fr{{display:grid;grid-template-columns:330px repeat(5,88px) 160px;gap:6px;align-items:center;padding:4px 0;
+     border-bottom:1px solid #f0efec}}
+.fr.hd{{border-bottom:1px solid {GRILLA};align-items:end}}
+.col-t.c{{text-align:center}}
+.ln{{font-size:10.5px;color:{TINTA2};line-height:1.25;padding:7px 0 2px;border-bottom:1px solid {GRILLA}}}
+.ln b{{color:{TINTA}}}
+.sn{{display:flex;gap:6px;align-items:baseline}}
+.sn b{{font-size:11.5px;flex:none}}
+.sn span{{font-size:10px;line-height:1.22;color:{TINTA2};display:-webkit-box;-webkit-line-clamp:2;
+          -webkit-box-orient:vertical;overflow:hidden}}
+.c{{text-align:center}}
+.ok{{display:inline-flex;width:20px;height:20px;border-radius:50%;background:{AZUL};color:#fff;font-size:13px;
+     font-weight:bold;align-items:center;justify-content:center}}
+.no{{display:inline-block;width:14px;height:2px;background:{GRILLA}}}
+.sv{{font-size:9px;line-height:1.15;color:{TENUE}}}
+.st{{display:flex;align-items:center;gap:6px;font-size:10.5px;color:{TINTA}}}
 .es{{width:10px;height:10px;border-radius:50%;flex:none}}
-.nm{{font-size:10px;line-height:1.22;color:{TINTA2};margin-top:2px;display:-webkit-box;-webkit-line-clamp:3;
-     -webkit-box-orient:vertical;overflow:hidden;max-height:3.66em}}
-.bs{{display:flex;gap:4px;margin-top:auto;padding-top:4px}}
-.bd{{font-size:9px;border:1px solid {GRILLA};color:{TENUE};border-radius:3px;padding:0 4px}}
-.bd.on{{background:{AZUL};border-color:{AZUL};color:#fff}}
 """
     return pagina(cuerpo, 1000, css), 1000
 
@@ -369,6 +382,8 @@ def indicadores(D):
 # F5. Mapa de actores
 def actores(D):
     grd = D["grd"]
+    # entidades que asumieron responsabilidad al aprobar su protocolo (DGIGND, 25-11-2026): se marcan con *
+    por_prot = insumo("estado_servicios.yaml").get("responsables_por_protocolo") or {}
     cuenta, por_op = {}, {}
     for cod, r in grd.iterrows():
         for ent in (x.strip() for x in str(r["Entidad u órgano responsable"]).split(";")):
@@ -380,8 +395,9 @@ def actores(D):
     organos_mimp = sorted({org.strip() for v in grd["Entidad u órgano responsable"] for x in str(v).split(";")
                            if x.strip().startswith("MIMP (")
                            for org in re.split(r",| y ", re.sub(r"^MIMP \((.*)\)$", r"\1", x.strip()))})
-    cond = [("DGIGND", "Dirección General de Igualdad de Género y No Discriminación: conduce la Política; su "
-                       "Dirección de Políticas (DPIGND) formula, diseña y brinda asistencia técnica"),
+    cond = [("DGIGND", "Dirección General de Igualdad de Género y No Discriminación: condujo la Política a través de "
+                       "la DPIGND, que la formuló, la diseñó, brindó asistencia técnica y apoyó a la OMEP en el "
+                       "seguimiento y la evaluación"),
             ("OGPPM", "Oficina General de Planeamiento, Presupuesto y Modernización: planeamiento y punto focal "
                       "ante el CEPLAN"),
             ("OGMEPGD", "Oficina General de Monitoreo, Evaluación de Políticas y Gestión Descentralizada: seguimiento "
@@ -390,7 +406,8 @@ def actores(D):
     columnas = []
     for o in OP:
         ents = sorted(por_op.get(o, {}).items(), key=lambda x: (-x[1], x[0]))
-        chips = "".join(f'<div class="ch"><span>{e(n)}</span><b>{v}</b></div>' for n, v in ents)
+        chips = "".join(f'<div class="ch"><span>{e(n)}{"*" if n in por_prot else ""}</span><b>{v}</b></div>'
+                        for n, v in ents)
         columnas.append(f'<div class="oc"><div class="oh" style="background:{OP[o]}">{o}</div>{chips}</div>')
     cuerpo = (
         '<div class="top">'
@@ -399,11 +416,12 @@ def actores(D):
         f'<div class="bx mimp"><div class="col-t" style="color:#fff;opacity:.85">Rectoría y conducción: MIMP</div>'
         f'<div class="cds">{conductores}</div></div>'
         f'<div class="bx ex"><div class="col-t">Articulación multisectorial</div><b>CONAIG</b><span>Comisión '
-        'Multisectorial de Alto Nivel (D.S. N.° 018-2021-MIMP): seguimiento de la implementación e informes anuales '
-        'de gobernanza</span></div></div>'
+        'Multisectorial de Alto Nivel (Decreto Supremo N.° 018-2021-MIMP): seguimiento de la implementación, informes anuales '
+        'de gobernanza y aprobación e implementación de medidas urgentes</span></div></div>'
         f'<div class="col-t" style="margin:16px 0 8px">Entidades responsables de los servicios, por objetivo '
         f'prioritario (número de servicios a su cargo)</div><div class="ops">{"".join(columnas)}</div>'
-        f'<div class="nota">{len(cuenta)} entidades responsables de los {len(grd)} servicios; un servicio con dos '
+        f'<div class="nota">{len(cuenta) - len(por_prot)} entidades responsables de los {len(grd)} servicios según la '
+        f'PNIG; * asumió responsabilidad al aprobar el protocolo del servicio. Un servicio con dos '
         f'proveedores cuenta para ambos. MIMP agrupa a sus órganos y programas: {e(", ".join(organos_mimp))}. El INEI '
         'es además la fuente de las encuestas de los indicadores de objetivo.</div>')
     css = f"""
@@ -482,23 +500,78 @@ def alin_vertical(D):
            ("PGG 2021–2026 (D.S. 164-2021-PCM) [periodo]", "PGG 2021–2026"),
            ("PGG 2023–2026 (D.S. 042-2023-PCM) [periodo]", "PGG 2023–2026"),
            ("PGG 2025–2026 (D.S. 141-2025-PCM) [periodo]", "PGG 2025–2026"), ("PESEM 2018–2026 [periodo]", "PESEM 2018–2026")]
-    tra = [("Políticas de Estado [transición]", "Políticas de Estado"),
-           ("PEDN al 2050 actualizado (2023) [transición]", "PEDN actualizado (2023)"),
-           ("PGG 2026 (D.S. 043-2026-PCM) [transición]", "PGG 2026"),
-           ("PGG 2026–2031 (D.S. 127-2026-PCM) [transición]", "PGG 2026–2031"),
-           ("PESEM 2024–2030 [transición]", "PESEM 2024–2030")]
-    return _matriz(D, "REV_ALI.2 Por objetivo", [("Periodo 2019–2025", per), ("Transición", tra)],
+    # observación de la DGIGND (2026-11-25): solo el periodo 2019–2025, sin los instrumentos de la transición
+    return _matriz(D, "REV_ALI.2 Por objetivo", [("Periodo 2019–2025", per)],
                    "Cada celda indica el objetivo, eje o lineamiento del instrumento con el que se vincula el OP. "
                    "Directa: el instrumento contiene el mismo resultado; indirecta: contribuye a él.")
 
 
+# observación de la DGIGND (2026-11-25): solo los instrumentos internacionales vinculantes, sin las recomendaciones
+# del Comité CEDAW ni las agendas (Beijing, Agenda 2030, Montevideo), y sin la Ley N.° 32535
+VINCULANTES = [("CEDAW", "CEDAW"), ("Convención de Belém do Pará", "Convención de Belém do Pará")]
+
+
+CONVENCIONES = {
+    "CEDAW": "Convención sobre la eliminación de todas las formas de discriminación contra la mujer",
+    "Convención de Belém do Pará": "Convención Interamericana para prevenir, sancionar y erradicar la violencia contra "
+                                   "la mujer",
+}
+
+
+def _fragmento(cita, maximo=118):
+    """Inicio literal de la cita, cortado en una palabra, con puntos suspensivos si se acorta."""
+    cita = " ".join(str(cita).split())
+    if len(cita) <= maximo:
+        return cita
+    return cita[:maximo].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+
+
 def alin_internacional(D):
-    cols = [("Ley N.° 32535", "Ley N.° 32535"), ("CEDAW", "CEDAW"),
-            ("Observaciones finales del Comité CEDAW (2022)", "Observaciones CEDAW (2022)"),
-            ("Convención de Belém do Pará", "Belém do Pará"), ("Plataforma de Acción de Beijing", "Plataforma de Beijing"),
-            ("ODS 5 (Agenda 2030)", "ODS 5"), ("Estrategia de Montevideo", "Estrategia de Montevideo")]
-    return _matriz(D, "REV_ALI.4 Por objetivo", [("Marco nacional", cols[:1]), ("Compromisos internacionales", cols[1:])],
-                   "Cada celda indica el artículo, esfera, meta o medida con que se vincula el OP.")
+    """Una tarjeta por convención vinculante; en cada una, una fila por OP con el artículo, el inicio de su texto
+    literal y la correspondencia (con dos instrumentos, la matriz de celdas quedaba vacía; pedido del usuario)."""
+    reg = pd.read_excel(MAC, sheet_name="REV_ALI.4 Registro", dtype=str)
+    tarjetas = ""
+    for inst, largo in CONVENCIONES.items():
+        g = reg[reg.Instrumento == inst].set_index("OP")
+        assert sorted(g.index) == sorted(OP), f"REV_ALI.4: {inst} no cubre los seis OP"
+        cuenta = g.Correspondencia.value_counts()
+        pildoras = "".join(
+            f'<span style="background:{CORRESP[k]};color:{"#fff" if k == "Directa" else TINTA}">{cuenta[k]} '
+            f'{k.lower() + ("s" if cuenta[k] != 1 and k != "Sin correspondencia" else "")}</span>'
+            for k in CORRESP if cuenta.get(k, 0))
+        filas = ""
+        for o in OP:
+            r = g.loc[o]
+            tipo = r.Correspondencia
+            filas += (f'<div class="fi"><div class="op"><span style="background:{OP[o]}">{o}</span>'
+                      f'<i>{e(op_corto(D, o))}</i></div>'
+                      f'<div class="ar"><b>{e(r.Referencia)}</b><q>“{e(_fragmento(r.Cita))}”</q></div>'
+                      f'<div class="co"><span style="background:{CORRESP[tipo]};'
+                      f'color:{"#fff" if tipo == "Directa" else TINTA}">{e(tipo)}</span></div></div>')
+        tarjetas += (f'<div class="tj"><div class="th"><b>{e(inst)}</b><small>{e(largo)}</small>'
+                     f'<div class="pi">{pildoras}</div></div>{filas}</div>')
+    cuerpo = (f'<div class="tjs">{tarjetas}</div>' + leyenda([(k, CORRESP[k]) for k in ("Directa", "Indirecta")]) +
+              '<div class="nota">Cada fila indica el artículo de la convención con que se vincula el OP y el inicio de '
+              'su texto literal. Directa: la convención enuncia el mismo cambio sobre la misma población; indirecta: '
+              'el OP contribuye a un derecho u obligación más amplios de la convención.</div>')
+    css = f"""
+.tjs{{display:grid;grid-template-columns:1fr 1fr;gap:16px}}
+.tj{{border:1px solid {GRILLA};border-radius:8px;overflow:hidden}}
+.th{{background:{AZUL};color:#fff;padding:9px 12px}}
+.th b{{font-size:15px;display:block}}
+.th small{{font-size:10.5px;opacity:.9;display:block;line-height:1.25;margin-top:2px}}
+.pi{{display:flex;gap:6px;margin-top:7px}}
+.pi span{{font-size:10.5px;font-weight:bold;border-radius:10px;padding:2px 9px}}
+.fi{{display:grid;grid-template-columns:150px 1fr 82px;gap:10px;align-items:center;padding:8px 12px;
+     border-top:1px solid #f0efec}}
+.op{{display:flex;flex-direction:column;gap:3px}}
+.op span{{color:#fff;font-weight:bold;border-radius:4px;padding:2px 6px;font-size:11px;align-self:flex-start}}
+.op i{{font-style:normal;font-size:9.5px;line-height:1.2;color:{TINTA2}}}
+.ar b{{font-size:11.5px;color:{TINTA};display:block}}
+.ar q{{font-size:10.5px;line-height:1.3;color:{TINTA2};display:block;margin-top:2px;quotes:none}}
+.co span{{display:inline-block;font-size:10px;font-weight:bold;border-radius:10px;padding:2px 8px}}
+"""
+    return pagina(cuerpo, 1100, css), 1100
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -617,12 +690,26 @@ def conceptual(D, parte):
 # Sesiones y acuerdos de la CONAIG (ronda 34): de la ayuda memoria de la comisión
 # (docs/fuentes/pnig/09_conaig_gobernanza/2026_mimp-conaig_ayuda-memoria-sesiones-2021-2026.doc)
 SESIONES_CONAIG = [(x["anio"], x["fechas"], x["acuerdos"]) for x in insumo("conaig_sesiones.yaml")]
+_MES = {"ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6, "jul": 7, "ago": 8, "set": 9, "oct": 10,
+        "nov": 11, "dic": 12}
+MES_LARGO = {"ene": "enero", "feb": "febrero", "mar": "marzo", "abr": "abril", "may": "mayo", "jun": "junio",
+             "jul": "julio", "ago": "agosto", "set": "setiembre", "oct": "octubre", "nov": "noviembre",
+             "dic": "diciembre"}
+
+
+def en_vigencia_conaig(anio, fecha):
+    """Sesión dentro de la vigencia del Decreto Supremo N.° 018-2021-MIMP: hasta el 25 de diciembre de 2025, fecha
+    en que perdió vigencia según la OGAJ (MIMP, 2026e)."""
+    dia, mes = fecha.split()
+    return (anio, _MES[mes], int(dia)) <= (2025, 12, 25)
 
 
 def conaig_sesiones(D):
     cols = ""
-    for anio, fechas, acuerdos in SESIONES_CONAIG:
-        fuera = anio > 2025
+    # observación de la DGIGND (2026-11-25): solo el periodo 2021–2025
+    per = [x for x in SESIONES_CONAIG if x[0] <= 2025]
+    for anio, fechas, acuerdos in per:
+        fuera = False
         chips = "".join(f'<div class="ac{" pr" if "protocolo" in a.lower() else ""}">{e(a)}</div>' for a in acuerdos)
         cols += (f'<div class="co{" fu" if fuera else ""}"><div class="an">{anio}</div><div class="ns"><b>{len(fechas)}</b>'
                  f'<span>{"sesión" if len(fechas) == 1 else "sesiones"}</span></div><div class="fe">{e(", ".join(fechas))}'
@@ -630,10 +717,11 @@ def conaig_sesiones(D):
     cuerpo = (f'<div class="g">{cols}</div>'
               + leyenda([("Acuerdo sobre los protocolos pendientes", ESTADO["Implementado parcialmente"])]) +
               '<div class="nota">Sesiones ordinarias por año, con sus fechas y tres acuerdos principales. En 2021 hubo '
-              'además una sesión de instalación. 2026 queda fuera del periodo evaluado (una sesión hasta el 12 de junio). '
-              'Fuente: ayuda memoria de la CONAIG.</div>')
+              'además una sesión de instalación. La sesión del 29 de diciembre de 2025 fue posterior a la pérdida de '
+              'vigencia del decreto que creó la comisión (25 de diciembre de 2025). Fuente: ayuda memoria de la '
+              'CONAIG.</div>')
     css = f"""
-.g{{display:grid;grid-template-columns:repeat({len(SESIONES_CONAIG)},1fr);gap:8px;align-items:start}}
+.g{{display:grid;grid-template-columns:repeat({len(per)},1fr);gap:8px;align-items:start}}
 .co{{background:#f7f7f4;border-radius:8px;padding:8px}}
 .co.fu{{opacity:.6}}
 .an{{background:{AZUL_MEDIO};color:#fff;font-weight:bold;font-size:13px;text-align:center;border-radius:5px;padding:4px 0}}
@@ -730,32 +818,37 @@ def fmt(v):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# F11. Solidez y dirección de la evidencia por tipo de intervención
-SOLIDEZ = {"Sólida": "#1c5cab", "Moderada": "#5598e7", "Limitada": "#b7d3f6"}
+# F11. Cantidad y dirección de la evidencia por tipo de intervención (ADR-021: reemplaza la solidez)
+CANTIDAD = {"Abundante": "#1c5cab", "Moderada": "#5598e7", "Escasa": "#b7d3f6"}
 
 
-def solidez(D):
+def cantidad_evidencia(D):
     mt = pd.read_excel(REV, sheet_name="Matriz por tipo")
-    mt["n"] = mt["Fuentes incluidas"].fillna("").astype(str).map(lambda x: len([y for y in x.split(",") if y.strip()]))
-    orden = {"Sólida": 0, "Moderada": 1, "Limitada": 2}
-    mt = mt.sort_values(["Solidez", "n"], key=lambda s: s.map(orden) if s.name == "Solidez" else -s)
-    mx = mt.n.max()
+    orden = {"Abundante": 0, "Moderada": 1, "Escasa": 2, "Sin evidencia identificada": 3}
+    mt = mt.assign(o=mt["Cantidad de evidencia"].map(orden)).sort_values(["o", "Puntaje", "Tipo"],
+                                                                          ascending=[True, False, True])
+    mx = max(int(mt.Puntaje.max()), 1)
     filas = ""
     for _, r in mt.iterrows():
-        sol = r.Solidez
+        c = r["Cantidad de evidencia"]
+        rs = int(r["Revisiones sistemáticas comparables"])
+        ev = int(r["Evaluaciones experimentales o cuasi experimentales comparables"])
         filas += (f'<div class="fr"><div class="tp"><b>{e(r.Tipo)}</b> {e(r["Tipo de intervención"])}</div>'
                   f'<div class="sv">{e(r.Servicios)}</div>'
-                  f'<div><span class="pl" style="background:{SOLIDEZ[sol]};color:{"#fff" if sol != "Limitada" else TINTA}">'
-                  f'{e(sol)}</span></div><div class="dr">{e(str(r["Dirección"]).capitalize())}</div>'
-                  f'<div class="bb"><span style="width:{100 * r.n / mx}%"></span><b>{r.n}</b></div></div>')
+                  f'<div><span class="pl" style="background:{CANTIDAD.get(c, GRILLA)};'
+                  f'color:{"#fff" if c in ("Abundante", "Moderada") else TINTA}">{e(c)}</span></div>'
+                  f'<div class="dr">{e(str(r["Dirección"]).capitalize())}</div>'
+                  f'<div class="bb"><span style="width:{100 * int(r.Puntaje) / mx}%"></span><b>{int(r.Puntaje)}</b></div>'
+                  f'<div class="cm">{rs} RS · {ev} EV</div></div>')
     cuerpo = (f'<div class="fr hd"><div class="col-t">Tipo de intervención</div><div class="col-t">Servicios</div>'
-              f'<div class="col-t">Solidez</div><div class="col-t">Dirección</div><div class="col-t">Fuentes '
-              f'incluidas</div></div>{filas}' + leyenda(list(SOLIDEZ.items())) +
-              '<div class="nota">Solidez con la regla del numeral 2.4 y del Anexo 4; '
-              'dirección: sentido de los resultados de las fuentes incluidas. Ordenado por solidez y número de '
-              'fuentes.</div>')
+              f'<div class="col-t">Cantidad</div><div class="col-t">Dirección</div><div class="col-t">Puntaje</div>'
+              f'<div class="col-t">Estudios que suman</div></div>{filas}' + leyenda(list(CANTIDAD.items())) +
+              '<div class="nota">Puntaje: 2 por cada revisión sistemática o metaanálisis (RS) y 1 por cada evaluación '
+              'experimental o cuasiexperimental (EV) de contexto comparable; los demás estudios no suman. Abundante: 6 '
+              'puntos o más; moderada: 2 a 5; escasa: 0 o 1 (numeral 2.4). Dirección: sentido de los resultados de los '
+              'estudios que suman o, si ninguno suma, de todos los incluidos. Ordenado por cantidad y puntaje.</div>')
     css = f"""
-.fr{{display:grid;grid-template-columns:1fr 150px 82px 82px 170px;gap:10px;align-items:center;padding:3px 0;
+.fr{{display:grid;grid-template-columns:1fr 140px 88px 82px 150px 96px;gap:10px;align-items:center;padding:3px 0;
      border-bottom:1px solid #f0efec}}
 .fr.hd{{border-bottom:1px solid {GRILLA}}}
 .tp{{font-size:11.5px;line-height:1.2}}
@@ -765,6 +858,7 @@ def solidez(D):
 .dr{{font-size:11px;color:{TINTA2}}}
 .bb{{display:flex;align-items:center;gap:5px;font-size:11px}}
 .bb span{{display:block;height:9px;background:#9ec5f4;border-radius:0 3px 3px 0}}
+.cm{{font-size:10.5px;color:{TINTA2}}}
 """
     return pagina(cuerpo, 1000, css), 1000
 
@@ -808,17 +902,43 @@ def fichas(D):
     return pagina(cuerpo, 1000, CSS_APIL), 1000
 
 
+# F18. Indicadores de servicio por sector y nivel de avance, 2025 (ADR-022): barras de largo proporcional al número de
+# indicadores del sector, para no igualar un sector de 1 indicador con uno de 15
+def cumplimiento_sector(D):
+    s = pd.read_excel(A / "REV_IND_5_cumplimiento_sector.xlsx", sheet_name="Servicio 2025 por sector")
+    s = s[s.Sector != "Total"]
+    cat = {"Alto": (ESTADO["Implementado"], "#fff"), "Medio": (ESTADO["Implementado parcialmente"], TINTA),
+           "Bajo": (ESTADO["No implementado"], "#fff"), "Sin valor": ("#c3c2b7", TINTA),
+           "Sin sentido definido": ("#e8e7e1", TINTA)}
+    mx = int(s["Indicadores de servicio"].max())
+    filas = ""
+    for _, r in s.iterrows():
+        v = {"Alto": int(r["Alto"] + r["Alto con posible falla de planeación"]), "Medio": int(r["Medio"]),
+             "Bajo": int(r["Bajo"] + r["Bajo con posible falla de planeación"]), "Sin valor": int(r["Sin valor"]),
+             "Sin sentido definido": int(r["Sin sentido definido o no interpretable"])}
+        tot = sum(v.values())
+        seg = "".join(f'<span style="width:{100 * n / tot}%;background:{cat[k][0]};color:{cat[k][1]}">{n}</span>'
+                      for k, n in v.items() if n)
+        filas += (f'<div class="sf" style="grid-template-columns:150px 1fr 34px"><div class="sn">{e(r.Sector)}</div>'
+                  f'<div><div class="sb" style="width:{100 * tot / mx}%">{seg}</div></div><div class="st">{tot}</div></div>')
+    cuerpo = (filas + leyenda([(k, v[0]) for k, v in cat.items()]) +
+              '<div class="nota">Número de indicadores de servicio de cada sector u organismo según su nivel de avance '
+              'en 2025, con la semaforización de los reportes de seguimiento. Alto y bajo incluyen los que tienen '
+              'posible falla de planeación (tabla anterior). El JNE, la ONPE y el Poder Judicial no son sectores del '
+              'Poder Ejecutivo.</div>')
+    return pagina(cuerpo, 1000, CSS_APIL), 1000
+
+
 # F16. Avance de las recomendaciones de evaluaciones anteriores
 def recomendaciones(D):
     res = D["C"]["rec_resumen"]
     cat = {"Implementada": (ESTADO["Implementado"], "#fff"),
            "Parcialmente implementada": (ESTADO["Implementado parcialmente"], TINTA),
-           "No implementada": (ESTADO["No implementado"], "#fff"), "Sin evidencia": ("#c3c2b7", TINTA),
-           "Sin objeto por la transición": ("#e8e7e1", TINTA)}
+           "No implementada": (ESTADO["No implementado"], "#fff"), "Sin evidencia": ("#c3c2b7", TINTA)}
     nombres = {"MIMP 2020": "Evaluación de implementación 2020 (MIMP)", "MIMP 2021": "Evaluación de resultados 2021 "
                "(MIMP)", "MIMP 2023": "Evaluación 2023 (MIMP)", "CEPLAN": "Informe técnico del CEPLAN (servicios del "
                "OP1)", "Total": "<b>Total</b>"}
-    filas = [(nombres[ev], {k: int(r[k]) for k in cat}) for ev, r in res.iterrows()]
+    filas = [(nombres[ev], {k: int(r.get(k, 0)) for k in cat}) for ev, r in res.iterrows()]
     cuerpo = _apiladas(filas, cat, 290) + leyenda([(k, v[0]) for k, v in cat.items()])
     return pagina(cuerpo, 1000, CSS_APIL), 1000
 
@@ -864,22 +984,27 @@ ORGANOS = {"DGIGND": "#7f99c8", "DPIGND": "#62b2aa", "DPPDM": "#cf9f86"}
 
 
 def recursos(D):
+    """Conducción de la Política (decisión del usuario, 2026-11-30, ante la observación de la DGIGND): meta de la
+    DPIGND desde 2023; de 2019 a 2022, meta de la DGIGND, que incluía otros encargos y no permite separarla."""
     C = D["C"]
     dev, anios = C["cond_dev"], sorted(C["cond_dev"])
-    mx = max(sum(dev[a][o] for o in ORGANOS) for a in anios)
-    H = 260
+    pim = C["cond_pim"]
+    org = lambda a: "DPIGND" if dev[a]["DPIGND"] else "DGIGND"
+    color = {"DGIGND": "#c3c2b7", "DPIGND": ORGANOS["DPIGND"]}
+    mx = max(dev[a][org(a)] for a in anios)
+    H = 240
     cols = ""
     for a in anios:
-        tot = sum(dev[a][o] for o in ORGANOS)
-        seg = "".join(f'<span style="height:{H * dev[a][o] / mx}px;background:{c}"></span>'
-                      for o, c in reversed(list(ORGANOS.items())) if dev[a][o])
-        cols += (f'<div class="cl"><div class="tv">{f"{tot / 1e6:.2f}".replace(".", ",")}</div><div class="pila">{seg}</div>'
-                 f'<div class="an">{a}</div><div class="ej">{fmt(round(C["dgignd_ejec"][a]))} %</div></div>')
+        v, o = dev[a][org(a)], org(a)
+        cols += (f'<div class="cl"><div class="tv">{f"{v / 1e6:.2f}".replace(".", ",")}</div><div class="pila">'
+                 f'<span style="height:{H * v / mx}px;background:{color[o]}"></span></div>'
+                 f'<div class="an">{a}</div><div class="ej">{fmt(round(v / pim[a][o] * 100))} %</div></div>')
     cuerpo = (f'<div class="gr" style="height:{H + 70}px">{cols}</div>'
-              + leyenda(list(ORGANOS.items())) +
-              '<div class="nota">Devengado de las metas de los órganos conductores, en millones de soles (encima de '
-              'cada barra). Bajo el año: ejecución de la meta de la DGIGND (devengado entre PIM). La DPIGND y la DPPDM '
-              'tienen meta propia desde el ROF de 2023. Fuente de los montos: datos abiertos del MEF.</div>')
+              + leyenda([("Meta de la DGIGND (incluía otros encargos; la conducción no puede separarse)",
+                          color["DGIGND"]), ("Meta de la DPIGND (conducción de la Política)", color["DPIGND"])]) +
+              '<div class="nota">Devengado en millones de soles (encima de cada barra). Bajo el año: ejecución de la '
+              'meta (devengado entre PIM). La DPIGND tiene meta propia desde el ROF de 2023. Fuente de los montos: '
+              'datos abiertos del MEF.</div>')
     css = f"""
 .gr{{display:grid;grid-template-columns:repeat({len(anios)},1fr);gap:18px;align-items:end;border-bottom:1px solid {GRILLA};
      padding:0 20px}}
@@ -1134,7 +1259,7 @@ FIGURAS = {
     "linea_tiempo": (linea_tiempo, "Hitos normativos y de implementación de la PNIG, 2007–2025",
                      "Fuente: normas y documentos del corpus de la evaluación.", "docs/fuentes/registro_fuentes.md"),
     "problema_publico": (problema, "Modelo del problema público de la PNIG",
-                         "Fuente: documento de la PNIG (D.S. N.° 008-2019-MIMP) y matriz de consistencia (Anexo 5). "
+                         "Fuente: documento de la PNIG (Decreto Supremo N.° 008-2019-MIMP) y matriz de consistencia (Anexo 5). "
                          "Elaboración: equipo evaluador (análisis de coherencia interna).",
                          "REV_ALI_coherencia_alineamiento.xlsx, hoja «REV_ALI.1 Modelo causal»"),
     "cadena_valor": (cadena, "Cadena de valor de la PNIG: del problema público a los servicios y sus indicadores",
@@ -1149,18 +1274,16 @@ FIGURAS = {
                     "PEMIG. Elaboración: equipo evaluador (base de indicadores y revisión de la calidad de las "
                     "fichas).",
                     "REV_IND_base_indicadores.xlsx; REV_IND_2_calidad_fichas.xlsx, hoja «Tipo PEMIG»"),
-    "actores": (actores, "Actores de la PNIG: rectoría, articulación y entidades responsables de los servicios",
-                "Fuente: entidades responsables de cada servicio (revisión documental), D.S. N.° 018-2021-MIMP y "
+    "actores": (actores, "Actores de la PNIG: conducción, articulación y entidades responsables de los servicios",
+                "Fuente: entidades responsables de cada servicio (revisión documental), Decreto Supremo N.° 018-2021-MIMP y "
                 "entrevistas al nivel conductor. Elaboración: equipo evaluador.",
                 "REV_DOC_estado_implementacion_servicios.xlsx, hoja «Estado por servicio»; ENTREV_codificacion.csv"),
-    "alin_vertical": (alin_vertical, "Alineamiento vertical de los objetivos prioritarios en el periodo y en la "
-                      "transición", "Fuente: Políticas de Estado, Plan Bicentenario, PEDN, PGG y PESEM. "
+    "alin_vertical": (alin_vertical, "Alineamiento vertical de los objetivos prioritarios en el periodo", "Fuente: Políticas de Estado, Plan Bicentenario, PEDN, PGG y PESEM. "
                       "Elaboración: equipo evaluador (análisis del alineamiento vertical).",
                       "REV_ALI_coherencia_alineamiento.xlsx, hoja «REV_ALI.2 Por objetivo»"),
-    "alin_internacional": (alin_internacional, "Alineamiento de los objetivos prioritarios con la Ley N.° 32535 y los "
-                           "compromisos internacionales", "Fuente: Ley N.° 32535, CEDAW, Convención de Belém do Pará, Plataforma de Acción de Beijing, "
-                           "Agenda 2030 (ODS 5) y Estrategia de Montevideo. Elaboración: equipo evaluador (análisis de "
-                           "la correspondencia normativa e internacional).",
+    "alin_internacional": (alin_internacional, "Alineamiento de los objetivos prioritarios con los instrumentos "
+                           "internacionales vinculantes", "Fuente: CEDAW y Convención de Belém do Pará. Elaboración: "
+                           "equipo evaluador (análisis de la correspondencia internacional).",
                            "REV_ALI_coherencia_alineamiento.xlsx, hoja «REV_ALI.4 Por objetivo»"),
     "alin_horizontal": (alin_horizontal, "Relaciones de los servicios de la PNIG con las políticas nacionales afines",
                         "Fuente: políticas nacionales afines (base de datos de políticas nacionales del CEPLAN al 15 "
@@ -1177,7 +1300,7 @@ FIGURAS = {
                         "Scopus y JSTOR y en la web. Elaboración: equipo evaluador (revisión de evidencia).",
                         "REV_EVI_matriz_evidencia.xlsx, hojas «Flujo por tipo», «Flujo 3ie DEP», «Flujo manual», "
                         "«Búsquedas web y portales» y «Referencias»"),
-    "solidez": (solidez, "Solidez y dirección de la evidencia por tipo de intervención",
+    "cantidad_evidencia": (cantidad_evidencia, "Cantidad y dirección de la evidencia por tipo de intervención",
                 "Fuente: estudios incluidos en la revisión de evidencia. Elaboración: equipo evaluador.",
                 "REV_EVI_matriz_evidencia.xlsx, hojas «Matriz por tipo» y «Criterios»"),
     "fichas": (fichas, "Cumplimiento de los atributos de calidad en las fichas de los indicadores vigentes",
@@ -1188,35 +1311,35 @@ FIGURAS = {
                  "Fuente: documento de la PNIG y sus anexos, PEMIG (anexo 5) y protocolos aprobados. Elaboración: "
                  "equipo evaluador (lista de verificación de enfoques de la revisión documental).",
                  "D6_enfoques_transversales.xlsx, hoja «Lista de verificación»"),
-    "mapa_servicios_op1": (lambda D: mapa_servicios(D, ("OP1",)), "Servicios del OP1 por lineamiento, con su estado de implementación",
+    "mapa_servicios_op1": (lambda D: mapa_servicios(D, ("OP1",)), "Servicios del OP1 por lineamiento, con los criterios que cumplen y su estado de implementación",
                             "Estado de implementación por servicio (revisión documental).",
                             "REV_DOC_estado_implementacion_servicios.xlsx, hoja «Estado por servicio»; "
                             "REV_ALI_coherencia_alineamiento.xlsx, hoja «REV_ALI.1 Por servicio»"),
-    "mapa_servicios_op2": (lambda D: mapa_servicios(D, ("OP2",)), "Servicios del OP2 por lineamiento, con su estado de implementación",
+    "mapa_servicios_op2": (lambda D: mapa_servicios(D, ("OP2",)), "Servicios del OP2 por lineamiento, con los criterios que cumplen y su estado de implementación",
                             "Estado de implementación por servicio (revisión documental).",
                             "REV_DOC_estado_implementacion_servicios.xlsx, hoja «Estado por servicio»; "
                             "REV_ALI_coherencia_alineamiento.xlsx, hoja «REV_ALI.1 Por servicio»"),
-    "mapa_servicios_op3": (lambda D: mapa_servicios(D, ("OP3",)), "Servicios del OP3 por lineamiento, con su estado de implementación",
+    "mapa_servicios_op3": (lambda D: mapa_servicios(D, ("OP3",)), "Servicios del OP3 por lineamiento, con los criterios que cumplen y su estado de implementación",
                             "Estado de implementación por servicio (revisión documental).",
                             "REV_DOC_estado_implementacion_servicios.xlsx, hoja «Estado por servicio»; "
                             "REV_ALI_coherencia_alineamiento.xlsx, hoja «REV_ALI.1 Por servicio»"),
-    "mapa_servicios_op4": (lambda D: mapa_servicios(D, ("OP4",)), "Servicios del OP4 por lineamiento, con su estado de implementación",
+    "mapa_servicios_op4": (lambda D: mapa_servicios(D, ("OP4",)), "Servicios del OP4 por lineamiento, con los criterios que cumplen y su estado de implementación",
                             "Estado de implementación por servicio (revisión documental).",
                             "REV_DOC_estado_implementacion_servicios.xlsx, hoja «Estado por servicio»; "
                             "REV_ALI_coherencia_alineamiento.xlsx, hoja «REV_ALI.1 Por servicio»"),
-    "mapa_servicios_op5": (lambda D: mapa_servicios(D, ("OP5",)), "Servicios del OP5 por lineamiento, con su estado de implementación",
+    "mapa_servicios_op5": (lambda D: mapa_servicios(D, ("OP5",)), "Servicios del OP5 por lineamiento, con los criterios que cumplen y su estado de implementación",
                             "Estado de implementación por servicio (revisión documental).",
                             "REV_DOC_estado_implementacion_servicios.xlsx, hoja «Estado por servicio»; "
                             "REV_ALI_coherencia_alineamiento.xlsx, hoja «REV_ALI.1 Por servicio»"),
-    "mapa_servicios_op6": (lambda D: mapa_servicios(D, ("OP6",)), "Servicios del OP6 por lineamiento, con su estado de implementación",
+    "mapa_servicios_op6": (lambda D: mapa_servicios(D, ("OP6",)), "Servicios del OP6 por lineamiento, con los criterios que cumplen y su estado de implementación",
                             "Estado de implementación por servicio (revisión documental).",
                             "REV_DOC_estado_implementacion_servicios.xlsx, hoja «Estado por servicio»; "
                             "REV_ALI_coherencia_alineamiento.xlsx, hoja «REV_ALI.1 Por servicio»"),
-    "recursos": (recursos, "Gasto devengado de la conducción de la PNIG por órgano, 2019–2025",
+    "recursos": (recursos, "Gasto devengado de la meta que financió la conducción de la PNIG, 2019–2025",
                  "Fuente: datos abiertos del gasto del MEF, pliego 039. Elaboración: equipo evaluador (análisis de "
                  "los recursos de la conducción).",
                  "REV_IND_3_verificacion_presupuestal.xlsx, hoja «Conducción por órgano»"),
-    "conaig_sesiones": (conaig_sesiones, "Sesiones y acuerdos de la CONAIG, 2021–2026",
+    "conaig_sesiones": (conaig_sesiones, "Sesiones y acuerdos de la CONAIG, 2021–2025",
                         "Ayuda memoria de la CONAIG.",
                         "docs/fuentes/pnig/09_conaig_gobernanza/2026_mimp-conaig_ayuda-memoria-sesiones-2021-2026.doc"),
     "recomendaciones": (recomendaciones, "Avance de las recomendaciones de las evaluaciones anteriores",
@@ -1229,6 +1352,10 @@ FIGURAS = {
                          "recálculo de los indicadores del OP3).",
                          "REV_IND_base_indicadores.xlsx, hoja «Base REV_IND.1»; REV_IND_4_recalculo_OP3.xlsx, hoja "
                          "«Resultado 2025»; D1_D2_brechas_situacion_futura.xlsx, hoja «Manifestaciones ENDES»"),
+    "cumplimiento_sector": (cumplimiento_sector, "Indicadores de servicio por sector y nivel de avance, 2025",
+                            "Fuente: semaforización de los reportes de seguimiento, por sector. Elaboración: equipo "
+                            "evaluador (cumplimiento de los indicadores por sector).",
+                            "REV_IND_5_cumplimiento_sector.xlsx, hoja «Servicio 2025 por sector»"),
     "escala_implementacion": (escala_implementacion, "Escala de implementación de los servicios",
                               "Árbol de decisión de la escala de implementación (ADR-011).",
                               "REV_DOC_estado_implementacion_servicios.xlsx, hoja «Criterios»"),
@@ -1244,27 +1371,26 @@ FIGURAS = {
 # informe) y «Elaboración propia» (ADR-010); la tercera columna de FIGURAS queda como descripción técnica
 FUENTE_PUBLICA = {
     "valoracion": "Fuente: hallazgos y valoraciones de esta evaluación (Anexos 1 y 2). Elaboración propia.",
-    "linea_tiempo": "Fuente: Ley N.° 28983, D.S. N.° 008-2019-MIMP, D.S. N.° 002-2020-MIMP, R.M. N.° 116-2021-MIMP, D.S. "
+    "linea_tiempo": "Fuente: Ley N.° 28983, Decreto Supremo N.° 008-2019-MIMP, Decreto Supremo N.° 002-2020-MIMP, Resolución Ministerial N.° 116-2021-MIMP, D.S. "
                     "N.° 018-2021-MIMP y Ley N.° 32535. Elaboración propia.",
     "problema_publico": "Fuente: MIMP (2019), modelo del problema público y matriz de consistencia (Anexo 5 de la PNIG). "
                         "Elaboración propia.",
     "cadena_valor": "Fuente: MIMP (2019), numeral 1.4.5 y matriz de consistencia (Anexo 5 de la PNIG); OGMEPGD (2026). "
                     "Elaboración propia.",
-    "indicadores": "Fuente: MIMP (2019); OGMEPGD (2026); anexo 5 del PEMIG (D.S. N.° 002-2020-MIMP). Elaboración propia.",
-    "actores": "Fuente: MIMP (2019); D.S. N.° 018-2021-MIMP; protocolos de los servicios (Anexo 10); entrevistas al nivel "
+    "indicadores": "Fuente: MIMP (2019); OGMEPGD (2026); anexo 5 del PEMIG (Decreto Supremo N.° 002-2020-MIMP). Elaboración propia.",
+    "actores": "Fuente: MIMP (2019); Decreto Supremo N.° 018-2021-MIMP; protocolos de los servicios (Anexo 10); entrevistas al nivel "
                "conductor. Elaboración propia.",
     "alin_vertical": "Fuente: Políticas de Estado, Plan Bicentenario, PEDN, PGG y PESEM (Anexo 10). Elaboración propia.",
-    "alin_internacional": "Fuente: Ley N.° 32535; CEDAW, Convención de Belém do Pará, Plataforma de Acción de Beijing, "
-                          "Agenda 2030 y Estrategia de Montevideo (Anexo 10). Elaboración propia.",
+    "alin_internacional": "Fuente: CEDAW y Convención de Belém do Pará (Anexo 10). Elaboración propia.",
     "alin_horizontal": "Fuente: políticas nacionales afines (Anexo 10), identificadas en la base de datos de políticas "
                        "nacionales del CEPLAN al 15 de octubre de 2026. Elaboración propia.",
     "conceptual_planos": "Fuente: MIMP (2019); Ley N.° 32535; MIMP, DGIGND (2026b). Elaboración propia.",
     "conceptual_conceptos": "Fuente: MIMP (2019); Ley N.° 32535; MIMP, DGIGND (2026b). Elaboración propia.",
     "flujo_evidencia": "Fuente: búsquedas en bases académicas, en el portal de evidencia del 3ie, en SciELO, LILACS, "
                        "Scopus y JSTOR y en la web (numeral 2.3). Elaboración propia.",
-    "solidez": "Fuente: estudios incluidos en la revisión de evidencia (Anexo 4 y Referencias). Elaboración propia.",
+    "cantidad_evidencia": "Fuente: estudios incluidos en la revisión de evidencia (Anexo 4 y Referencias). Elaboración propia.",
     "fichas": "Fuente: OGMEPGD (2026), fichas técnicas de los indicadores vigentes; CEPLAN (2024c). Elaboración propia.",
-    "enfoques": "Fuente: MIMP (2019) y sus anexos; anexo 5 del PEMIG (D.S. N.° 002-2020-MIMP); protocolos de los "
+    "enfoques": "Fuente: MIMP (2019) y sus anexos; anexo 5 del PEMIG (Decreto Supremo N.° 002-2020-MIMP); protocolos de los "
                 "servicios (Anexo 10). Elaboración propia.",
     "mapa_servicios_op1": "Fuente: protocolos de los servicios (Anexo 10); MEF (2026); OGMEPGD (2026); MIMP (2020-2026). Elaboración propia.",
     "mapa_servicios_op2": "Fuente: protocolos de los servicios (Anexo 10); MEF (2026); OGMEPGD (2026); MIMP (2020-2026). Elaboración propia.",
@@ -1279,6 +1405,7 @@ FUENTE_PUBLICA = {
     "indicadores_2025": "Fuente: reporte de seguimiento 2025 de la PNIG (Anexo 5); INEI (2026), microdatos de la ENDES y "
                         "la ENAHO 2025; JNE (2022a); ONPE (2026a). Elaboración propia.",
     "matriz_evaluacion": "Fuente: hallazgos de esta evaluación (Anexo 2). Elaboración propia.",
+    "cumplimiento_sector": "Fuente: reportes de seguimiento de la PNIG (Anexo 5); OGMEPGD (2026). Elaboración propia.",
     "escala_implementacion": "Fuente: elaboración propia, con los resultados de la revisión documental (Anexo 3).",
     "escala_avance": "Fuente: MIMP (2026a), escala de los reportes de cumplimiento de la PNIG. Elaboración propia.",
 }

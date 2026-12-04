@@ -1,4 +1,4 @@
-"""Revisión de evidencia (REV_EVI): solidez de la evidencia por tipo de intervención y plausibilidad causal de cada
+"""Revisión de evidencia (REV_EVI): cantidad de la evidencia por tipo de intervención y plausibilidad causal de cada
 servicio.
 
 Entradas (02_insumos/):
@@ -10,13 +10,14 @@ Entradas (02_insumos/):
                          motivo_exclusion (obligatorio si incluido = No)
     rev_evi_busquedas.csv (opcional) id, base, tipos, cadena, fecha, total, revisados; opcionales filtros, url,
                          seleccionados e incluidos. La escribe nucleo/busqueda_academica.py o el analista.
-Regla: nucleo.evidencia.solidez sobre los estudios incluidos de cada tipo (solo cuentan los comparables para la
-solidez moderada o sólida) y nucleo.evidencia.plausibilidad.
+Regla: nucleo.evidencia.cantidad_evidencia sobre los estudios incluidos de cada tipo (puntaje por diseño de los
+estudios de contexto comparable, con los pesos y niveles de la escala cantidad_evidencia de config.yaml; ADR-021) y
+nucleo.evidencia.plausibilidad.
 Salida: 04_analisis/REV_EVI_evidencia.xlsx.
 """
 import pandas as pd
 
-from ..evidencia import plausibilidad, solidez
+from ..evidencia import cantidad_evidencia, parametros, plausibilidad
 from . import base, rev_doc
 
 NOMBRE = "Revisión de evidencia"
@@ -81,27 +82,28 @@ def validar(cfg):
     return s, tip, est, bus
 
 
-def por_tipo(tip, est):
+def por_tipo(tip, est, escala=None):
+    pesos, niveles = parametros(escala)
     larga = est.assign(tipo=est.tipos.map(base.lista)).explode("tipo")
     larga = larga.assign(comparable=larga.comparable == "Sí")
     filas = []
     for t in tip.itertuples():
         g = larga[larga.tipo == t.tipo]
         inc = g[g.incluido == "Sí"]
-        nivel, direccion = solidez(inc, PRIMARIOS)
+        nivel, direccion, puntos = cantidad_evidencia(inc, pesos, niveles)
         filas.append({"Tipo": t.tipo, "Tipo de intervención": t.nombre, "Servicios": t.servicios,
                       "Causa o efecto que atiende": t.causa_efecto, "Resultado esperado": t.resultado_esperado,
                       "Estudios incluidos": ", ".join(inc.id), "Estudios excluidos": ", ".join(g[g.incluido == "No"].id),
-                      "Solidez": nivel, "Dirección": direccion, "Pertinencia del resultado": t.pertinencia,
+                      "Cantidad de evidencia": nivel, "Puntaje": puntos, "Dirección": direccion, "Pertinencia del resultado": t.pertinencia,
                       "Plausibilidad": plausibilidad(nivel, direccion, t.pertinencia)})
     return pd.DataFrame(filas)
 
 
 def correr(cfg):
     s, tip, est, bus = validar(cfg)
-    matriz = por_tipo(tip, est)
+    matriz = por_tipo(tip, est, (cfg.get("escalas") or {}).get("cantidad_evidencia"))
     de_tipo = {c: r for r in matriz.to_dict("records") for c in base.lista(r["Servicios"])}
-    columnas = ["Tipo", "Tipo de intervención", "Solidez", "Dirección", "Plausibilidad"]
+    columnas = ["Tipo", "Tipo de intervención", "Cantidad de evidencia", "Dirección", "Plausibilidad"]
     serv = pd.DataFrame([{"Código": sv.codigo, "Servicio": sv.servicio, **{c: de_tipo[sv.codigo][c] for c in columnas}}
                          for sv in s.itertuples()])
     estudios = est.rename(columns={"id": "Id", "tipos": "Tipos", "referencia": "Referencia", "enlace": "Enlace",
@@ -116,11 +118,13 @@ def correr(cfg):
         ("Objeto", "Evidencia sobre la efectividad de cada tipo de intervención de la política y plausibilidad de que "
                    "sus servicios actúen sobre las causas o efectos del problema.",
          "CEPLAN (Guía de políticas nacionales: alternativas de solución basadas en evidencia)"),
-        ("Sólida", "Al menos una revisión sistemática favorable cuya evidencia no sea de calidad baja, o dos o más "
-                   "evaluaciones experimentales o cuasi experimentales comparables, todas favorables.", "Literatura"),
-        ("Moderada", "Alguna revisión sistemática o evaluación primaria comparable, sin cumplir lo anterior.",
+        ("Cantidad de evidencia", "Puntaje de los estudios incluidos de contexto comparable según su diseño (por "
+                                  "defecto, 2 una revisión sistemática o metaanálisis y 1 una evaluación experimental "
+                                  "o cuasi experimental; los demás no suman). Abundante: 6 o más; moderada: 2 a 5; "
+                                  "escasa: 0 o 1. No juzga la calidad de los estudios ni exige resultados favorables.",
+         "Equipo evaluador (ADR-021)"),
+        ("Dirección", "Favorable, mixta o nula o desfavorable, según los resultados de los estudios que suman puntaje.",
          "Literatura"),
-        ("Limitada", "Solo otros estudios o contextos poco comparables.", "Literatura"),
         ("Inclusión y comparabilidad", "Las decide el equipo para cada estudio, con el motivo de cada exclusión.",
          "Equipo evaluador"),
         ("Búsqueda", "Estrategias con la cadena exacta por base, fecha, total de resultados y registros revisados.",
@@ -129,4 +133,4 @@ def correr(cfg):
     destino = base.ruta(cfg, "analisis", LIBRO)
     base.escribir_libro(destino, hojas, crit)
     return {"libro": destino, "tipos": len(matriz), "estudios": len(est),
-            **{f"solidez_{k.lower()}": int(v) for k, v in matriz.Solidez.value_counts().items()}}
+            **{f"cantidad_{k.lower()}": int(v) for k, v in matriz["Cantidad de evidencia"].value_counts().items()}}

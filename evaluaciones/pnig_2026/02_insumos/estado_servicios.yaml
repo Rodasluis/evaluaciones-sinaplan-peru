@@ -11,6 +11,23 @@ organos_mimp_lio:
   6.3.3: MIMP (DPIGND)
   6.3.5: MIMP (DPIGND)
   6.4.1: MIMP (INABIF y DGFC)
+# Responsables por servicio según el anexo 5 del Decreto Supremo N.° 008-2019-MIMP (matriz de consistencia,
+# columna «Proveedor»), con las precisiones de la DGIGND (revisión del 25-11-2026, comentario 598): el MVCS no presta
+# servicios como entidad, sino sus organismos adscritos COFOPRI (4.2.2) y SENCICO (4.3.4); el 1.2.6 corresponde al
+# INPE; el Programa Juntos ejecuta el 4.4.1 del MIDIS; el MINCETUR es responsable del 4.3.5 y del 4.3.6, y el MIMP
+# comparte con el INEI el 6.3.1 (PCM-INEI-MIMP en el anexo 5).
+responsables:
+  1.2.6: INPE
+  4.2.2: COFOPRI
+  4.3.4: SENCICO
+  4.3.5: MINCETUR; PRODUCE; MIDAGRI; PROMPERU
+  4.3.6: MINCETUR; PRODUCE; MIDAGRI; FONDEPES
+  4.4.1: MIDIS; JUNTOS
+  6.3.1: INEI; MIMP
+# Entidades que no figuran en la PNIG y asumieron responsabilidad al aprobar el protocolo del servicio (DGIGND, 25-11-2026)
+responsables_por_protocolo:
+  PROMPERU: 4.3.5
+  FONDEPES: 4.3.6
 evidencia_ejecucion_2025:
   1.1.1: 33 MAMIS en 13 regiones; 8960 atenciones a NNA (−13 % frente a 2024).
   1.1.2: 301 CSMC, 13 nuevos en 2025; atención de víctimas de violencia.
@@ -78,26 +95,62 @@ ajustes:
     motivo: Orientación en educación sexual integral a familias reportada en 2021 y 2022 (LIO 2021, p. 157; LIO
       2022, p. 94), sin protocolo; el LIO 2023 indica que el servicio no se ha implementado como tal y en 2025 solo
       informa el protocolo en desarrollo.
+    ejecucion_periodo: true
+    ejecucion_2024_2025: false
   5.2.1:
     estado: No implementado
     motivo: 'Solo acciones preparatorias en todo el periodo: acercamiento a organizaciones privadas en 2019 (LIO
       2019, p. 59), sin logro en 2021 (LIO 2021, p. 517), sin información por ser un servicio nuevo en 2022 (LIO
       2022, p. 151) y línea de base y propuesta de protocolo en 2023–2025.'
+    ejecucion_periodo: false
+    ejecucion_2024_2025: false
   6.4.1:
     estado: No implementado
     motivo: El servicio como tal siguió en diseño durante todo el periodo, sin protocolo (LIO 2022, p. 171; LIO
       2023, p. 163; LIO 2025, p. 25); los servicios del INABIF y las capacitaciones del SIEF que reportan los informes
       LIO son actividades conexas y no constituyen su provisión (revisión institucional del 13-11-2026).
+    ejecucion_periodo: false
+    ejecucion_2024_2025: false
   6.1.1:
     estado: Implementado parcialmente
     motivo: Programas educativos reportados en 2021 y 2022 (LIO 2021, p. 246; LIO 2022, p. 163), sin protocolo;
       sin acciones en 2023 y solo referencias generales al CNEB en 2024 y 2025.
+    ejecucion_periodo: true
+    ejecucion_2024_2025: false
   6.3.1:
     estado: Implementado parcialmente
-    motivo: ENARES 2024 ejecutada; la sección del LIO es breve, pero informa la provisión.
+    motivo: ENARES 2024 ejecutada; la sección del LIO es breve, pero informa la provisión. Es parcial porque solo
+      cumple uno de los tres componentes, el protocolo; su indicador se aprobó, pero no tuvo valor reportado.
+    ejecucion_periodo: true
+    ejecucion_2024_2025: true
   6.3.5:
-    estado: Implementado parcialmente
-    motivo: Piloto ejecutado en 2025; la sección del LIO es breve, pero informa la provisión.
+    estado: No implementado
+    motivo: 'El servicio como tal siguió en diseño durante todo el periodo: el MIMP desarrolló la metodología de
+      la taxonomía y estimaciones parciales del gasto (LIO 2020, p. 95; LIO 2022, p. 170), lo reporta en fase de
+      diseño en 2023 y 2024 (LIO 2023, p. 163; LIO 2024, p. 158) y en 2025 ejecutó un piloto en tres programas
+      presupuestales del MIMP (LIO 2025, p. 25), sin llegar a proveer información periódica sobre el gasto (revisión
+      de la DGIGND del 25-11-2026).'
+    ejecucion_periodo: false
+    ejecucion_2024_2025: false
+  6.2.1:
+    estado: No implementado
+    motivo: 'El servicio como tal siguió en diseño durante todo el periodo: el MIMP lo reporta en etapa de diseño
+      en 2023 (LIO 2023, p. 158), con una propuesta de diseño en 2024 (LIO 2024, p. 152) y con el protocolo en
+      elaboración en 2025 (LIO 2025, p. 159); las campañas comunicacionales que reportan los informes LIO son
+      acciones institucionales conexas y no constituyen su provisión (revisión de la DGIGND del 25-11-2026).'
+    ejecucion_periodo: false
+    ejecucion_2024_2025: false
+  6.3.3:
+    estado: No implementado
+    motivo: 'El servicio como tal siguió en diseño durante todo el periodo: el MIMP inició su protocolo en 2020
+      (LIO 2020, p. 95) y lo reporta en etapa de diseño hasta 2025, con una propuesta de protocolo concluida y sin
+      aprobar (LIO 2023, p. 162; LIO 2025, p. 165); las investigaciones que reportan los informes LIO son de otras
+      entidades y no constituyen su provisión (revisión de la DGIGND del 25-11-2026).'
+    ejecucion_periodo: false
+    ejecucion_2024_2025: false
+# Cada ajuste fija también la ejecución según la lectura cualitativa (ejecucion_periodo: provisión reportada en algún
+# año de 2019–2025; ejecucion_2024_2025: provisión en 2024 o 2025). rev_doc_estado_servicios.py comprueba que el estado
+# ajustado salga de la regla de la escala con esos valores y los usa las figuras de los servicios por OP.
 # Asignaciones identificadas por coincidencia de monto que se descartan por falta de correspondencia funcional entre la
 # meta del MEF y el servicio (revisión institucional del 13-11-2026).
 asignacion_descartada:

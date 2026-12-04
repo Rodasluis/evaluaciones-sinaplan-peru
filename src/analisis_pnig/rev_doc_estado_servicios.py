@@ -64,6 +64,8 @@ EVIDENCIA = _INS["evidencia_ejecucion_2025"]
 # Ajustes por lectura cualitativa: un servicio se considera ejecutado cuando la entidad reporta su provisión a la población
 # objetivo; las acciones preparatorias (diagnóstico, protocolo) o solo vinculadas no cuentan como ejecución.
 AJUSTES = {c: (x["estado"], x["motivo"]) for c, x in _INS["ajustes"].items()}
+# ejecución según la lectura cualitativa de los servicios ajustados (periodo, 2024 o 2025)
+EJEC_AJUSTE = {c: (bool(x["ejecucion_periodo"]), bool(x["ejecucion_2024_2025"])) for c, x in _INS["ajustes"].items()}
 # Asignaciones descartadas: la coincidencia de monto no tiene correspondencia funcional con el servicio
 DESCARTADAS = dict(_INS.get("asignacion_descartada") or {})
 
@@ -77,6 +79,9 @@ for _, a in asig.iterrows():
     c = a.codigo_corto
     et = MIMP_LIO[c] if a.sigla == "MIMP-PORCONFIRMAR" else ETIQUETA.get(a.sigla, a.sigla)
     resp.setdefault(c, []).append(et)
+# responsables según el anexo 5 de la PNIG, con las precisiones de la DGIGND (estado_servicios.yaml)
+for c, v in (_INS.get("responsables") or {}).items():
+    resp[c] = [x.strip() for x in str(v).split(";")]
 
 # Protocolos aprobados (hoja 3 del consolidado de la OMEP)
 pr = pd.read_excel(CONSOLIDADO, sheet_name="3. Protocolos aprobados")
@@ -161,9 +166,15 @@ for _, s in serv.iterrows():
                                         all(ej[a] == "No" for a in range(2019, 2026)),
                                         len(ESCALA["componentes"]), len(ESCALA["componentes"]))
     automatico, ajuste = estado, None
+    ej_periodo, ej_reciente = ejec_periodo, ejec_reciente
     if c in AJUSTES:
         estado, ajuste = AJUSTES[c]
         estado3 = estado
+        ej_periodo, ej_reciente = EJEC_AJUSTE[c]
+        # el estado ajustado debe salir de la regla con la ejecución de la lectura cualitativa (las figuras lo muestran)
+        regla = clasificar_implementacion(faltan, ej_reciente, ej_periodo, not ej_periodo,
+                                          ESCALA["minimo_componentes"], len(ESCALA["componentes"]))
+        assert regla == estado, f"{c}: el ajuste dice {estado} y la regla, con su ejecución, da {regla}"
     filas.append({
         "Código": c, "OP": s.op, "Lineamiento": s.lineamiento, "Servicio": s.servicio,
         "Entidad u órgano responsable": "; ".join(dict.fromkeys(resp.get(c, []))),
@@ -181,6 +192,8 @@ for _, s in serv.iterrows():
         **{f"LIO {a}": ej[a] for a in range(2019, 2026)},
         "Primer año con ejecución reportada": next((a for a in range(2019, 2026) if ej[a] == "Sí"), None),
         "Componentes faltantes": ", ".join(faltan) or None,
+        "Ejecución en 2019–2025 (final)": "Sí" if ej_periodo else "No",
+        "Ejecución en 2024 o 2025 (final)": "Sí" if ej_reciente else "No",
         "Evidencia de ejecución 2025 (LIO)": EVIDENCIA[c],
         "Clasificación por criterios": automatico,
         "Ajuste por lectura cualitativa": ajuste,

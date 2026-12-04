@@ -4,7 +4,7 @@ import re
 import pandas as pd
 import pytest
 
-from nucleo import codificacion, escalas, evidencia, hallazgos, presupuesto
+from nucleo import capas_revisiones, codificacion, escalas, evidencia, hallazgos, presupuesto
 from nucleo.auditoria import CELULAR, CELULAR_CADENA, DNI, archivos_sensibles
 from nucleo.config import CARPETAS, cargar
 
@@ -14,7 +14,7 @@ def test_config_piloto():
     assert cfg.raiz == "evaluaciones/pnig_2026"
     assert cfg.ruta("analisis") == "evaluaciones/pnig_2026/04_analisis"
     assert cfg.ruta("informe", "x.docx") == "evaluaciones/pnig_2026/06_informe/x.docx"
-    assert cfg["politica"]["sigla"] == "PNIG" and len(cfg["preguntas"]) == 12
+    assert cfg["politica"]["sigla"] == "PNIG" and len(cfg["preguntas"]) == 11   # ADR-020: sin D7
     assert set(CARPETAS) >= {"encargo", "insumos", "analisis", "informe", "anexo"}
     with pytest.raises(FileNotFoundError):
         cargar("no_existe_2099")
@@ -58,14 +58,19 @@ def _estudios(filas):
     return pd.DataFrame(filas, columns=["comparable", "diseno", "direccion", "calidad"])
 
 
-def test_solidez_evidencia():
-    rs = _estudios([(True, "Revisión sistemática", "Favorable", "Moderada")])
-    assert evidencia.solidez(rs) == ("Sólida", "favorable")
+def test_cantidad_evidencia():
+    tres_rs = _estudios([(True, "Revisión sistemática", "Favorable", "Baja")] * 3)
+    assert evidencia.cantidad_evidencia(tres_rs) == ("Abundante", "favorable", 6)
     dos = _estudios([(True, "Experimental", "Favorable", ""), (True, "Cuasi experimental", "Nulo", "")])
-    assert evidencia.solidez(dos) == ("Moderada", "mixta")
-    otros = _estudios([(True, "Descriptivo", "Favorable", "")])
-    assert evidencia.solidez(otros)[0] == "Limitada"
-    assert evidencia.solidez(_estudios([]).astype({"comparable": bool})) == ("Sin evidencia identificada", "")
+    assert evidencia.cantidad_evidencia(dos) == ("Moderada", "mixta", 2)
+    no_comp = _estudios([(False, "Revisión sistemática", "Favorable", ""), (True, "Descriptivo", "Favorable", "")])
+    assert evidencia.cantidad_evidencia(no_comp) == ("Escasa", "favorable", 0)
+    assert evidencia.cantidad_evidencia(_estudios([]).astype({"comparable": bool})) == \
+        ("Sin evidencia identificada", "", 0)
+    pesos, niveles = evidencia.parametros({"pesos": {"Revisión sistemática": 3},
+                                           "niveles": [{"desde": 3, "nivel": "Abundante"}, {"desde": 0, "nivel": "Escasa"}]})
+    una = _estudios([(True, "Revisión sistemática", "Favorable", "")])
+    assert evidencia.cantidad_evidencia(una, pesos, niveles)[0] == "Abundante"
     assert evidencia.plausibilidad("Moderada", "mixta", "Parcial") == "Moderada, mixta (evidencia parcial)"
 
 
@@ -206,3 +211,60 @@ def test_observaciones_de_un_word_revisado(tmp_path):
     r = O.respuestas_json(tmp_path / "matriz.xlsx", tmp_path / "r.json")
     assert r == {"orden_001": "Se precisó el año.", "03": "Se precisó el año."}
     assert json.loads((tmp_path / "r.json").read_text(encoding="utf-8")) == r
+
+
+def _docx_con_revisiones(ruta, parrafos, autor):
+    """Word mínimo: «[[INS:texto]]» y «[[DEL:texto]]» se vuelven inserciones y eliminaciones de `autor`."""
+    import zipfile
+    from docx import Document
+    d = Document()
+    for x in parrafos:
+        d.add_paragraph(x)
+    d.save(ruta)
+    with zipfile.ZipFile(ruta) as z:
+        partes = {n: z.read(n) for n in z.namelist()}
+    n = [100]
+
+    def rev(m):
+        n[0] += 1
+        tag, tt = ("ins", "t") if m.group(1) == "INS" else ("del", "delText")
+        return (f'</w:t></w:r><w:{tag} w:id="{n[0]}" w:author="{autor}" w:date="2026-11-25T10:00:00Z"><w:r>'
+                f'<w:{tt} xml:space="preserve">{m.group(2)}</w:{tt}></w:r></w:{tag}><w:r><w:t xml:space="preserve">')
+    doc = re.sub(r"\[\[(INS|DEL):([^\]]*)\]\]", rev, partes["word/document.xml"].decode("utf-8"))
+    partes["word/document.xml"] = doc.replace("<w:t>", '<w:t xml:space="preserve">').encode("utf-8")
+    with zipfile.ZipFile(ruta, "w") as z:
+        for k, v in partes.items():
+            z.writestr(k, v)
+
+
+def test_capas_revisiones(tmp_path):
+    """Los cambios del revisor conservan su autor; los del equipo van encima; aceptar todo da la versión final."""
+    import zipfile
+    from lxml import etree
+    rev, comp, sal, a0 = (tmp_path / f"{x}.docx" for x in ("rev", "comp", "sal", "a0"))
+    _docx_con_revisiones(rev, ["Uno [[INS:ALFA ]]tres [[DEL:cuatro ]]cinco.", "Seis [[INS:BETA ]]ocho.",
+                               "Once [[DEL:trece ]]catorce."], "Revisor")
+    capas_revisiones.aceptar(rev, a0)
+    # lo que haría Word al comparar A0 con la versión final, a nombre del equipo
+    _docx_con_revisiones(comp, ["Uno ALFA tres cinco[[INS: GAMMA]].", "Seis [[DEL:BETA ]]ocho.",
+                                "Once [[INS:trece ]]catorce."], "Equipo")
+    informe = capas_revisiones.inyectar(rev, comp, sal)
+    assert informe["word/document.xml: texto revisado reproducido al rechazar todo (%)"] == 100.0
+    assert informe["word/document.xml: párrafos del revisado que difieren al rechazar todo"] == 0
+    raiz = etree.fromstring(zipfile.ZipFile(sal).read("word/document.xml"))
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+    def capas(e):
+        salida = ""
+        for h in e:
+            n = etree.QName(h).localname
+            if n in ("ins", "del"):
+                salida += f"<{n}:{h.get(w + 'author')}>{capas(h)}</{n}>"
+            elif n == "r":
+                salida += "".join(t.text or "" for t in h.iter(w + "t", w + "delText"))
+        return salida
+
+    assert [capas(p) for p in raiz.iter(w + "p")] == [
+        "Uno <ins:Revisor>ALFA </ins>tres <del:Revisor>cuatro </del>cinco<ins:Equipo> GAMMA</ins>.",
+        "Seis <ins:Revisor><del:Equipo>BETA </del></ins>ocho.",
+        "Once <del:Revisor>trece </del><ins:Equipo>trece </ins>catorce."]

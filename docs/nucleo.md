@@ -27,7 +27,7 @@ Una evaluación nueva se crea con `src/nucleo/nueva_evaluacion.py` desde una tip
 | `figuras` | `pagina`, `renderizar`, `leyenda`, `mezcla`, `e` | Figuras en HTML renderizadas a PNG con Chrome sin ventana, con la paleta de estados |
 | `encuestas` | `Diseno`, `estimar`, `brecha`, `cambio`, `por_dominio`, `ambito_ubigeo`, `codigo_departamento` | Estimaciones con diseño muestral complejo, brechas por sexo con coeficiente de variación y cambio entre años, por ámbito (departamentos y Lima) |
 | `escalas` | `clasificar_implementacion`, `avance`, `nivel` | Estado de implementación de un servicio (parámetros de `config.yaml`, ADR-012 en el piloto) y avance de indicadores frente a su meta |
-| `evidencia` | `solidez`, `plausibilidad` | Solidez de la evidencia por servicio y plausibilidad causal |
+| `evidencia` | `cantidad_evidencia`, `parametros`, `plausibilidad` | Cantidad de evidencia por tipo de intervención (puntaje por diseño de los estudios de contexto comparable; ADR-021) y plausibilidad causal |
 | `hallazgos` | `evidencia`, `fuentes_independientes`, `verificar`, `hoja_publica`, `libro_publico` | Modelo de hallazgo, reglas de confianza por fuentes de origen independiente (parámetro `origen`, ADR-015), verificación y nombres publicados de libros y hojas |
 | `codificacion` | `kappa`, `jaccard`, `acuerdo` | Concordancia de la doble codificación |
 | `presupuesto` | `conciliar` | Conciliación de montos entre dos fuentes con tolerancia |
@@ -46,6 +46,11 @@ incrusta las fuentes y exporta el PDF de revisión.
 que se revisó con la versión final y responde cada comentario con el texto de un JSON (ADR-015).
 Si la versión revisada trae muchos cambios de formato registrados, `rechazar_cambios.py` rechaza antes, en el XML,
 las inserciones y eliminaciones y acepta los cambios de formato; su salida se pasa como `-Revisado`.
+Para que los cambios que propuso el revisor conserven su autor y su fecha y los del equipo se marquen encima
+(ADR-021), `capas_revisiones.py aceptar` deja el texto con los cambios del revisor aceptados, que se pasa como
+`-Revisado` a `comparar_word.ps1` con el nombre de quien firma en `-Autor`, y `capas_revisiones.py inyectar` vuelve a
+poner en la copia comparada cada cambio de texto del revisor; comprueba que aceptar todo dé la versión final y que
+rechazar todo dé el texto revisado.
 
 ## Línea de comandos
 
@@ -55,6 +60,8 @@ uv run python src/nucleo/instrumentos/correr.py <id> [REV_DOC …] [--validar | 
 uv run python src/nucleo/busqueda_academica.py <id>
 uv run python src/nucleo/avance.py <id> [marcar <etapa> <estado> ["nota"]]
 uv run python src/nucleo/observaciones.py matriz <docx revisado> <matriz.xlsx>
+uv run python src/nucleo/capas_revisiones.py aceptar <docx revisado> <A0.docx>
+uv run python src/nucleo/capas_revisiones.py inyectar <docx revisado> <docx comparado> <salida.docx>
 uv run python src/nucleo/auditoria.py informe <ruta.docx>
 uv run python src/nucleo/auditoria.py commit             # lo usa .githooks/pre-commit
 uv run python src/nucleo/auditoria.py entrega <carpeta>

@@ -36,9 +36,9 @@ preguntas:
   D1:
     criterio: Pertinencia
     texto: >-
-      ¿En qué medida el diagnóstico del problema público de la PNIG mantiene vigencia, considerando la evolución
-      de las brechas entre mujeres y hombres, los cambios normativos nacionales e internacionales y la temporalidad
-      de la Política?
+      ¿En qué medida se resolvió el problema público que diagnosticó la PNIG, considerando la evolución de las
+      brechas entre mujeres y hombres, los cambios normativos nacionales e internacionales y la temporalidad de la
+      Política?
     instrumentos:
     - REV_DOC
     - REV_EVI
@@ -63,7 +63,7 @@ preguntas:
     criterio: Coherencia externa
     texto: >-
       ¿De qué manera la Política se alineó con las Políticas de Estado, el PEDN, la PGG, otras políticas nacionales
-      y los compromisos internacionales, y qué brechas de alineamiento se identifican frente a la Ley N.° 32535?
+      y los compromisos internacionales?
     instrumentos:
     - REV_ALI
   D5:
@@ -81,14 +81,6 @@ preguntas:
     instrumentos:
     - REV_DOC
     - REV_ALI
-  D7:
-    criterio: Pertinencia y coherencia externa
-    texto: >-
-      ¿Qué implicancias tiene el marco conceptual del enfoque de igualdad de oportunidades sobre el diagnóstico,
-      los objetivos prioritarios, los lineamientos y los servicios de la Política?
-    instrumentos:
-    - REV_ALI
-    - ENTREV
   I1:
     criterio: Eficacia
     texto: >-
@@ -115,8 +107,8 @@ preguntas:
   I4:
     criterio: Implementación
     texto: >-
-      ¿Cómo funcionaron la rectoría del MIMP, la CONAIG y los mecanismos de articulación multisectorial e intergubernamental,
-      y qué factores explican su desempeño?
+      ¿Cómo funcionaron la conducción del MIMP, la CONAIG y los mecanismos de articulación multisectorial e
+      intergubernamental, y qué factores explican su desempeño?
     instrumentos:
     - ENTREV
     - REP_ENT
@@ -124,8 +116,7 @@ preguntas:
   I5:
     criterio: Sostenibilidad
     texto: >-
-      ¿Qué capacidades institucionales existen, qué brechas persisten y qué condiciones se requieren para sostener
-      los componentes de la Política ante la transición normativa?
+      ¿Qué capacidades institucionales existen y qué brechas no se cerraron?
     instrumentos:
     - REP_ENT
     - ENTREV
@@ -152,6 +143,20 @@ escalas:
     decisiones:
     - ADR-011
     - ADR-012
+  cantidad_evidencia:   # puntaje por tipo de intervención con los estudios incluidos de contexto comparable
+    pesos:
+      Revisión sistemática: 2
+      Experimental: 1
+      Cuasi experimental: 1
+    niveles:
+    - desde: 6
+      nivel: Abundante
+    - desde: 2
+      nivel: Moderada
+    - desde: 0
+      nivel: Escasa
+    decisiones:
+    - ADR-021
   avance:
   - desde: 150
     nivel: Alto con posible falla de planeación

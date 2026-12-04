@@ -43,7 +43,7 @@ queda en la sección `modalidad` de `config.yaml`.
 - **Equivalencia con el piloto:** reproducen las clasificaciones de la PNIG (`tests/test_equivalencia_pnig.py`):
   - estado de los 52 servicios;
   - avance de cada indicador y año;
-  - solidez de los 24 tipos de intervención;
+  - cantidad de evidencia de los 24 tipos de intervención;
   - coherencia por servicio y alineamiento vertical por objetivo.
 - **Personalización:** si el usuario la pide, el `programador-de-instrumentos` escribe en `src/analisis_<id>/` un
   script que lee el libro genérico y le agrega lo particular de la política, con los scripts del piloto como modelo,

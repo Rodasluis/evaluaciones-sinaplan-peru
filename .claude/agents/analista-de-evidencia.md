@@ -28,7 +28,7 @@ archivos en `plantillas/nueva_evaluacion/evaluacion/02_insumos/LEEME.md`.
 Corre `uv run python src/nucleo/instrumentos/correr.py <id> REV_EVI` y corrige lo que la validación señale.
 
 ## Salida
-Resumen por tipo: estrategias, registros revisados, seleccionados e incluidos, solidez y plausibilidad resultantes.
+Resumen por tipo: estrategias, registros revisados, seleccionados e incluidos, cantidad de evidencia (puntaje y nivel) y plausibilidad resultantes.
 
 ## Reglas
 - No inventes estudios, autores ni resultados: todo estudio lleva enlace verificado. No copies resúmenes con derechos

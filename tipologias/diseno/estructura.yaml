@@ -28,7 +28,9 @@ escalas:
   valoracion: [Satisfactorio, Parcial, Insuficiente]
   confianza: [Sólido, Con respaldo parcial, Indicio]
   alineamiento: [Directa, Indirecta, Sin correspondencia]
-  solidez_evidencia: [Sólida, Moderada, Limitada, Sin evidencia identificada]
+  cantidad_evidencia:   # puntaje por diseño de los estudios de contexto comparable (ADR-021)
+    pesos: {Revisión sistemática: 2, Experimental: 1, Cuasi experimental: 1}
+    niveles: [{desde: 6, nivel: Abundante}, {desde: 2, nivel: Moderada}, {desde: 0, nivel: Escasa}]
 informe:   # Tabla 3 (pp. 54–55), con el énfasis del diseño
   - {seccion: Resumen ejecutivo, contenido: "Síntesis de los hallazgos (RQ09)."}
   - {seccion: "1. Descripción de la política", contenido: "Problema público, situación futura, población objetivo y lógica de intervención (RQ10)."}

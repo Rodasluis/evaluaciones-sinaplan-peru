@@ -4,7 +4,7 @@ Convierte los libros e insumos versionados del piloto a las entradas estándar, 
 carpeta temporal y comprueba que reproducen las clasificaciones del piloto:
     revisión documental   clasificación por criterios y estado asignado de los 52 servicios;
     indicadores           avance y nivel de cada indicador y año con valor;
-    evidencia             solidez y dirección de cada tipo de intervención;
+    evidencia             cantidad y dirección de cada tipo de intervención;
     coherencia            valoración de cada servicio y alineamiento vertical por objetivo y momento.
 El piloto no se toca: si aparece una diferencia, se corrige el genérico.
 """
@@ -61,7 +61,7 @@ def test_revision_documental(ev):
     assert list(g["Código"]) == list(d["Código"])
     assert list(g["Clasificación por criterios"]) == list(d["Clasificación por criterios"])
     assert list(g["Estado asignado"]) == list(d["Estado asignado (preliminar)"])
-    assert (r["Implementado"], r["Implementado parcialmente"], r["No implementado"]) == (24, 26, 2)
+    assert (r["Implementado"], r["Implementado parcialmente"], r["No implementado"]) == (24, 23, 5)   # ADR-020: 6.2.1, 6.3.3 y 6.3.5 pasan a no implementados
 
 
 def test_indicadores(ev):
@@ -113,7 +113,8 @@ def test_evidencia(ev):
     g = pd.read_excel(r["libro"], sheet_name="Matriz por tipo", dtype=str).fillna("")
     p = libro("REV_EVI_matriz_evidencia.xlsx", "Matriz por tipo")
     assert list(g.Tipo) == list(p.Tipo)
-    assert list(g.Solidez) == list(p.Solidez)
+    assert list(g["Cantidad de evidencia"]) == list(p["Cantidad de evidencia"])
+    assert list(g.Puntaje) == list(p.Puntaje.astype(str))
     assert list(g["Dirección"]) == list(p["Dirección"])
     assert list(g.Plausibilidad) == list(p.Plausibilidad)
 

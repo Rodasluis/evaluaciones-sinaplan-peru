@@ -1,4 +1,4 @@
-"""Presentación de resultados de la evaluación de cierre de la PNIG (2019–2025), con el estilo del MIMP Lab (skill
+"""Presentación de resultados de la evaluación de la PNIG (2019–2025), con el estilo del MIMP Lab (skill
 ppt-mimp-lab, decisión del usuario del 2026-11-11), para la reunión de validación con la DGIGND y el Despacho
 Viceministerial de la Mujer y para la reunión técnica con el CEPLAN.
 
@@ -47,10 +47,11 @@ from docx_mimp import comillas, fmt_num, lista_es, monto  # noqa: E402
 
 SALIDA = f"{EVAL}/06_informe/2026_mimp-ogmepgd_presentacion-resultados-evaluacion-cierre-pnig.pptx"
 A = f"{EVAL}/04_analisis/"
-TEMA = {"D1": "Vigencia del diagnóstico", "D2": "Situación futura deseada", "D3": "Coherencia interna y evidencia",
+# temas de las preguntas (observaciones de la DGIGND del 25-11-2026: sin D7 ni la transición)
+TEMA = {"D1": "Problema público", "D2": "Situación futura deseada", "D3": "Coherencia interna y evidencia",
         "D4": "Articulación con políticas y planes", "D5": "Calidad de los indicadores", "D6": "Enfoques transversales",
-        "D7": "Nuevo marco conceptual", "I1": "Implementación de los servicios", "I2": "Avance de los indicadores",
-        "I3": "Recursos de la conducción", "I4": "Rectoría y CONAIG", "I5": "Sostenibilidad ante la transición"}
+        "I1": "Implementación de los servicios", "I2": "Avance de los indicadores",
+        "I3": "Recursos de la conducción", "I4": "Conducción y CONAIG", "I5": "Capacidades y sostenibilidad"}
 q = lambda t: comillas(t)[0]
 
 
@@ -71,7 +72,7 @@ def main():
     nombre_serv = dict(zip(g["Código"], g["Servicio"]))
     est = "Estado asignado (preliminar)"
     tip, mt, me, ref = EV.datos()
-    sol, dire = mt.Solidez.value_counts(), mt["Dirección"].value_counts()
+    sol, dire = mt["Cantidad de evidencia"].value_counts(), mt["Dirección"].value_counts()
     rc = pd.read_excel(A + "REV_ALI_coherencia_alineamiento.xlsx", sheet_name="REV_ALI.5 Conceptual", dtype=str)
     efe = rc["Efecto"].value_counts()
     conc = rc[rc.Plano == "Conceptual"]["Tipo de relación"].value_counts()
@@ -92,15 +93,15 @@ def main():
 
     d = MimpLabDeck()
     # 1. portada
-    d.cover("Evaluación de cierre de la PNIG (2019–2025)", "Resultados para validación",
+    d.cover("Evaluación de la PNIG (2019–2025)", "Resultados para validación",
             unidad="Oficina General de Monitoreo, Evaluación de Políticas y Gestión Descentralizada · OMEP",
-            fecha="Noviembre de 2026")
+            fecha="Diciembre de 2026")
 
     # 2. objeto, alcance y método
     s = d.content("Objeto, alcance y método", icon="investigacion", accent=TEAL)
     d.columns(s, 2.3, 3.9, [
         {"titulo": "Objeto", "icon": "objetivo", "items": [
-            "Evaluación de cierre del diseño y la implementación de la PNIG.",
+            "Evaluación del diseño y la implementación de la PNIG.",
             "Periodo completo: 2019–2025.",
             "Insumo para formular la política que la sustituye, en el marco de la Ley N.° 32535."]},
         {"titulo": "Preguntas", "icon": "check", "items": [
@@ -184,12 +185,12 @@ def main():
         f"El PEMIG asignó {C['pemig_ind']} indicadores, sobre todo de cobertura, y no tuvo seguimiento propio.",
     ], VIOLET)
     caja(d, s, d.M + 5.94, 2.3, 5.55, 3.7, f"Evidencia sobre los servicios ({C['rev_fuentes']} fuentes)", [
-        f"{len(mt)} tipos de intervención: {int(sol.get('Sólida', 0))} con evidencia sólida, "
-        f"{int(sol.get('Moderada', 0))} moderada y {int(sol.get('Limitada', 0))} limitada.",
-        f"Dirección mixta en {int(dire.get('mixta', 0))} tipos: incluso los de respaldo sólido tienen estudios con "
+        f"{len(mt)} tipos de intervención: {int(sol.get('Abundante', 0))} con evidencia abundante, "
+        f"{int(sol.get('Moderada', 0))} moderada y {int(sol.get('Escasa', 0))} escasa.",
+        f"Dirección mixta en {int(dire.get('mixta', 0))} tipos: incluso los de más evidencia tienen estudios con "
         f"resultados nulos.",
-        "La evidencia peruana es escasa y casi toda cuasiexperimental.",
-        "Los tipos con evidencia limitada son los de menor respaldo para la nueva política.",
+        "La evidencia peruana es poca y casi toda cuasiexperimental.",
+        "Los tipos con evidencia escasa son los de menor respaldo en la literatura revisada.",
     ], TEAL)
 
     # 8. articulación, indicadores y enfoques
@@ -369,11 +370,11 @@ def main():
         ("Día 30", "18 de noviembre\nEntrega del informe final y del anexo técnico a la DGIGND", "check"),
         ("Desde el día 30", "Validación por la DGIGND y la OGPPM, y remisión al CEPLAN por la OGPPM", "engranaje"),
     ], size=12.5, header_h=0.6)
-    d.text(s, d.M, 5.45, d.CW, 0.9, [[("Productos: ", True), ("informe final de evaluación de cierre, anexo técnico y "
+    d.text(s, d.M, 5.45, d.CW, 0.9, [[("Productos: ", True), ("informe final de evaluación, anexo técnico y "
            "actas de las reuniones de validación.", False)]], size=13, color=PETROL)
 
     # 18. cierre
-    d.closing("Gracias", pie="OGMEPGD · OMEP · Noviembre de 2026")
+    d.closing("Gracias", pie="OGMEPGD · OMEP · Diciembre de 2026")
     d.save(SALIDA)
     print("Presentación:", SALIDA, f"({len(d.prs.slides)} láminas)")
 

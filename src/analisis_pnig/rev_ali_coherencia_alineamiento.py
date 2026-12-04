@@ -434,8 +434,8 @@ criterios = pd.DataFrame([
      "rota si no tiene servicio; completa si todos sus servicios están completos; con vacíos en otro caso. Las "
      "observaciones complementarias (valores reportados, fichas con observación crítica, protocolo) no cambian la "
      "valoración: provienen de REV_IND y REV_DOC.", "Equipo evaluador"),
-    ("REV_ALI.1", "Plausibilidad", "Solidez y dirección de la evidencia sobre el tipo de intervención al que pertenece el "
-     "servicio, según la matriz REV_EVI (Anexo 6 de la nota): sólida, moderada, limitada o sin evidencia identificada. "
+    ("REV_ALI.1", "Plausibilidad", "Cantidad y dirección de la evidencia sobre el tipo de intervención al que pertenece el "
+     "servicio, según la matriz REV_EVI (ADR-021): abundante, moderada, escasa o sin evidencia identificada. "
      "«Evidencia parcial» indica que la evidencia mide otro resultado o cubre solo parte de la población del servicio.",
      "Nota metodológica, numeral 5.1 y Anexo 6"),
     ("REV_ALI.2", "Objeto y momentos", "Cada OP frente a las Políticas de Estado, el plan de desarrollo nacional, la PGG y "

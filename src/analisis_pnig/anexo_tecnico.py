@@ -1,9 +1,9 @@
-"""Anexo técnico de la evaluación de cierre de la PNIG (2019–2025): arma la carpeta con los documentos técnicos que
+"""Anexo técnico de la evaluación de la PNIG (2019–2025): arma la carpeta con los documentos técnicos que
 acompañan el informe y permiten entenderlo y replicarlo (ronda 36, pedido del usuario del 2026-11-11).
 
 Contenido (subcarpetas numeradas):
   00_indice                    índice del anexo (Word y PDF) y lista de archivos con su SHA-256
-  01_informe_y_presentacion    informe de cierre (PDF de Word), presentaciones de resultados (completa y resumida) e infografía
+  01_informe_y_presentacion    informe de evaluación (PDF de Word), presentaciones de resultados (completa y resumida) e infografía
   02_nota_metodologica         nota metodológica vigente (PDF), con las fichas de los instrumentos
   03_instrumentos              cuestionarios y guías aplicadas de las entrevistas (PDF) y libro de códigos
   04_matrices_y_libros         libros de análisis con su nombre publicado y hojas sin siglas (ADR-010)
@@ -68,25 +68,27 @@ DESCRIPCION = {
     "Brechas_departamentales.xlsx": "Brechas por departamento con su coeficiente de variación y su cambio entre 2019 y "
                                     "2025, participación política y validaciones con el INEI (numeral 3.1 y Anexo 6).",
     "Enfoques_transversales.xlsx": "Lista de verificación de los siete enfoques transversales y su presencia en los "
-                                   "protocolos (numeral 3.7).",
-    "Coherencia_alineamiento.xlsx": "Coherencia interna, alineamiento vertical y horizontal, correspondencia con la Ley "
-                                    "N.° 32535 y los compromisos internacionales, y correspondencia conceptual "
-                                    "(numerales 1.4, 1.7, 3.2, 3.3 y 3.5).",
+                                   "protocolos (numeral 3.6).",
+    "Coherencia_alineamiento.xlsx": "Coherencia interna, alineamiento vertical y horizontal y correspondencia con "
+                                    "los instrumentos internacionales vinculantes (numerales 1.4, 1.7, 3.2 y 3.4).",
     "Contraste_matriz_incompatibilidades.xlsx": "Contraste de la clasificación de los servicios según el nuevo marco con la matriz de incompatibilidades de la DPIGND: regla, tabla cruzada, kappa y discrepancias (numeral 3.2).",
     "Estado_implementacion_servicios.xlsx": "Estado de implementación de los 52 servicios, con sus componentes, su "
                                             "ejecución por año y los criterios de la escala (numeral 4.1 y Anexo 3).",
     "Matriz_evidencia.xlsx": "Estrategias de búsqueda, flujo de selección, matriz de evidencia por estudio y por tipo "
-                             "de intervención, y referencias (numeral 3.4 y Anexo 4).",
+                             "de intervención, y referencias (numeral 3.3 y Anexo 4).",
     "Base_indicadores.xlsx": "Indicadores de objetivo prioritario y de servicio 2019–2025, con metas, valores y nivel "
-                             "de avance (numerales 3.6 y 5.1 a 5.3, y Anexo 5).",
+                             "de avance (numerales 3.5 y 5.1 a 5.3, y Anexo 5).",
     "Calidad_fichas.xlsx": "Atributos de las 62 fichas técnicas de los indicadores e indicadores del PEMIG por tipo "
-                           "(numeral 3.6).",
+                           "(numeral 3.5).",
     "Recursos_conduccion.xlsx": "Recursos de la conducción de la Política por meta, órgano y año (numeral 4.2).",
     "Verificacion_presupuestal.xlsx": "Montos reportados por las entidades frente a los datos abiertos del MEF y "
                                       "devengado de la conducción por órgano (numerales 4.1 y 4.2).",
     "Presupuesto_DGIGND.xlsx": "Ejecución de la actividad 5001072 remitida por la DGIGND, conciliada con el MEF, y "
                                "composición del gasto de la conducción (numeral 4.2).",
     "Recalculo_indicadores_OP3.xlsx": "Recálculo de los indicadores del OP3 para 2025 (numeral 5.2).",
+    "Cumplimiento_indicadores_sector.xlsx": "Cumplimiento de los indicadores por sector: nivel de avance 2025, "
+                                            "indicadores con nivel por año y servicios a cargo de cada sector "
+                                            "(numeral 5.3).",
     "Informacion_entidades.xlsx": "Sistematización de lo reportado por las entidades en el formulario de seguimiento "
                                   "2023–2025 y en los informes LIO 2019–2025, con su codificación (numerales 4.1, 4.4 "
                                   "a 4.6).",
@@ -102,7 +104,7 @@ DESCRIPCION = {
 
 CARPETAS = [
     ("00_indice", "Este índice y la lista de archivos con su SHA-256.", "Todo el informe"),
-    ("01_informe_y_presentacion", "Informe de evaluación de cierre (PDF), presentación de resultados completa y resumida (PowerPoint) e infografía (PDF).",
+    ("01_informe_y_presentacion", "Informe de evaluación (PDF), presentación de resultados completa y resumida (PowerPoint) e infografía (PDF).",
      "Documento principal"),
     ("02_nota_metodologica", "Nota metodológica vigente, con las fichas de los seis instrumentos.", "Numeral 2"),
     ("03_instrumentos", "Cuestionarios y guías aplicadas de las entrevistas y libro de códigos común de la "
@@ -164,7 +166,7 @@ def main():
     assert PDF_INFORME.exists(), "falta el PDF de Word del informe: corra informe_cierre.py"
     destino = d["01_informe_y_presentacion"] / "2026_mimp-ogmepgd_informe-evaluacion-cierre-pnig.pdf"
     shutil.copy2(PDF_INFORME, destino)
-    registrar("01_informe_y_presentacion", destino, "Informe de evaluación de cierre (PDF exportado por Word).", INFORME)
+    registrar("01_informe_y_presentacion", destino, "Informe de evaluación (PDF exportado por Word).", INFORME)
     destino = d["01_informe_y_presentacion"] / PRESENTACION.name
     shutil.copy2(PRESENTACION, destino)
     registrar("01_informe_y_presentacion", destino, "Presentación de resultados para la validación.", PRESENTACION)
@@ -314,7 +316,7 @@ def primera_linea(texto):
 
 
 def leeme_codigo(fuentes):
-    lineas = ["Código de procesamiento de la evaluación de cierre de la PNIG (2019–2025)", "",
+    lineas = ["Código de procesamiento de la evaluación de la PNIG (2019–2025)", "",
               "Requisitos: Python 3.11 o superior con pandas, openpyxl, python-docx, python-pptx, pillow, pyyaml,",
               "pymupdf y lxml; LibreOffice y Microsoft Word (para terminar el informe); Google Chrome sin ventana",
               "(para las figuras). Los scripts se ejecutan desde la raíz del repositorio; cada uno documenta su uso",
@@ -341,12 +343,12 @@ def leeme_codigo(fuentes):
 
 
 def indice(carpeta, archivos, lista):
-    doc = Documento("Anexo técnico · Evaluación de cierre de la PNIG (2019–2025)",
-                    titulo_doc="Anexo técnico de la evaluación de cierre de la PNIG (2019–2025)", informe=True)
-    doc.titulo("Anexo técnico", "Evaluación de cierre de la Política Nacional de Igualdad de Género (2019–2025)",
+    doc = Documento("Anexo técnico · Evaluación de la PNIG (2019–2025)",
+                    titulo_doc="Anexo técnico de la evaluación de la PNIG (2019–2025)", informe=True)
+    doc.titulo("Anexo técnico", "Evaluación de la Política Nacional de Igualdad de Género (2019–2025)",
                "Oficina General de Monitoreo, Evaluación de Políticas y Gestión Descentralizada · Noviembre de 2026")
     doc.h2("1. Propósito")
-    doc.p("El informe de evaluación de cierre es autocontenido: cada hallazgo lleva su respaldo en una nota al pie y el "
+    doc.p("El informe de evaluación es autocontenido: cada hallazgo lleva su respaldo en una nota al pie y el "
           "Anexo 2 del informe presenta las fuentes de cada uno. Este anexo técnico entrega los materiales que permiten "
           "verificar esos respaldos y replicar los cálculos: los libros de análisis, los instrumentos aplicados, las "
           "entrevistas anonimizadas, el rastro de cada hallazgo, tabla y figura, el registro de las fuentes y el código "

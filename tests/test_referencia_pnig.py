@@ -43,18 +43,20 @@ def test_texto_informe():
 
 
 def test_cifras_clave():
-    """Cifras clave del informe (desde la revisión institucional del 13-11-2026, ADR-015): estados de los servicios,
-    conciliación presupuestal, confianza de los hallazgos por origen independiente y valoraciones."""
+    """Cifras clave del informe (desde la revisión institucional del 13-11-2026, ADR-015, y las observaciones de la
+    DGIGND del 25-11-2026, ADR-020): estados de los servicios, conciliación presupuestal, confianza de los hallazgos
+    por origen independiente y valoraciones."""
     a = R.EVAL / "04_analisis"
     est = pd.read_excel(a / "REV_DOC_estado_implementacion_servicios.xlsx", sheet_name="Estado por servicio")
     assert est["Estado asignado (preliminar)"].value_counts().to_dict() == {
-        "Implementado parcialmente": 26, "Implementado": 24, "No implementado": 2}
+        "Implementado parcialmente": 23, "Implementado": 24, "No implementado": 5}
     conc = pd.read_excel(a / "REV_IND_3_presupuesto_dgignd.xlsx", sheet_name="Conciliación MEF")
     assert (conc.Coincide == "Sí").sum() == 30 and len(conc) == 30
     tri = pd.read_excel(a / "matriz_triangulacion_preguntas.xlsx", sheet_name="Matriz de triangulación")
-    assert tri["Confianza propuesta"].value_counts().to_dict() == {"Sólido": 24, "Con respaldo parcial": 10,
-                                                                  "Indicio": 9}
+    # ADR-022: el hallazgo I2-H5 (cumplimiento de los indicadores por sector) es un indicio más
+    assert tri["Confianza propuesta"].value_counts().to_dict() == {"Sólido": 21, "Con respaldo parcial": 8,
+                                                                  "Indicio": 10}
     val = pd.read_excel(a / "matriz_triangulacion_preguntas.xlsx", sheet_name="Valoración por pregunta")
-    assert val["Valoración"].value_counts().to_dict() == {"Parcial": 11, "Insuficiente": 1}
+    assert val["Valoración"].value_counts().to_dict() == {"Parcial": 10, "Insuficiente": 1}
     fig = pd.read_csv(R.EVAL / "06_informe/indice_figuras.csv")
-    assert len(fig) == 59
+    assert len(fig) == 58   # con la figura de los indicadores de servicio por sector (ADR-022)

@@ -1,4 +1,4 @@
-"""Revisión de evidencia para el informe de cierre de la PNIG: marco por tipo de intervención (numeral 3.4) y detalle
+"""Revisión de evidencia para el informe de la PNIG: marco por tipo de intervención (numeral 3.3) y detalle
 de los estudios (Anexo 4) (ADR-010).
 
 Todo sale de la matriz de evidencia (04_analisis/REV_EVI_matriz_evidencia.xlsx): la tipología (intervención,
@@ -6,9 +6,9 @@ población, resultado esperado, causa o efecto), los estudios incluidos con su d
 principal y dirección, y la clasificación por tipo. El resultado de cada estudio es el resumen que registró el equipo
 evaluador (en la mayoría, tomado del resumen del artículo, como consta en la hoja «Referencias»).
 
-motivo() reproduce la regla de solidez de rev_evi_evidencia.solidez() y comprueba que da la misma clasificación que la
-hoja «Matriz por tipo»; así el Anexo 4 explica por qué cada tipo tiene su nivel (por ejemplo, por qué un tipo con
-muchas revisiones puede quedar en «limitada»: sus revisiones son de contextos poco comparables).
+motivo() reproduce la regla de la cantidad de evidencia (nucleo.evidencia, ADR-021) y comprueba que da la misma
+clasificación que la hoja «Matriz por tipo»; así el Anexo 4 explica por qué cada tipo tiene su nivel (por ejemplo, por
+qué un tipo con muchas revisiones puede quedar con evidencia escasa: sus revisiones son de contextos poco comparables).
 
 Lo importa informe_cierre.py.
 """
@@ -20,10 +20,12 @@ from docx_mimp import lista_es
 import os as _os, sys as _sys  # noqa: E401
 _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))  # src/, núcleo
 from nucleo.config import cargar as _cargar_config  # noqa: E402
+from nucleo.evidencia import parametros  # noqa: E402
 EVAL = _cargar_config().raiz  # carpeta de la evaluación (variable EVALUACION; por defecto pnig_2026)
 
 REV = f"{EVAL}/04_analisis/REV_EVI_matriz_evidencia.xlsx"
 PRIMARIOS = ("Experimental", "Cuasi experimental")
+PESOS, NIVELES = parametros(_cargar_config()["escalas"].get("cantidad_evidencia"))   # config.yaml (ADR-021)
 DISENO = {"Revisión sistemática": "revisión sistemática", "Experimental": "evaluación experimental",
           "Cuasi experimental": "evaluación cuasiexperimental", "Revisión narrativa": "revisión narrativa",
           "Descriptivo": "estudio descriptivo"}
@@ -74,39 +76,36 @@ def _ambito(a):
     return a[0].lower() + a[1:] if a.startswith(("Ingreso", "Varios")) else a
 
 
-def motivo(g, solidez_registrada):
-    """Por qué el tipo tiene su nivel de solidez: conteo de revisiones favorables y de evaluaciones primarias en
-    contextos comparables (regla del numeral 2.4). Comprueba que el nivel coincide con el de la matriz."""
+def motivo(g, nivel_registrado):
+    """Por qué el tipo tiene su cantidad de evidencia: puntaje de las revisiones sistemáticas y de las evaluaciones
+    experimentales o cuasiexperimentales de contexto comparable (regla del numeral 2.4). Comprueba que el nivel
+    coincide con el de la matriz."""
     g = g[g.incluida]
-    comp = g[g.comparable]
-    rs = comp[comp["Diseño del estudio"] == "Revisión sistemática"]
-    ev = comp[comp["Diseño del estudio"].isin(PRIMARIOS)]
-    rs_fav = rs[(rs["Dirección"] == "Favorable") & ~rs["Calidad según la fuente"].astype(str).str.match(r"(Muy b|B)aja")]
-    no_comp = len(g) - len(comp)
-    if len(rs_fav) or (len(ev) >= 2 and (ev["Dirección"] == "Favorable").all()):
-        nivel = "Sólida"
-        razon = (f"{len(rs_fav)} {'revisión sistemática favorable' if len(rs_fav) == 1 else 'revisiones sistemáticas favorables'}"
-                 f" en contextos comparables, sin calidad baja" if len(rs_fav) else
-                 f"{len(ev)} evaluaciones con diseño experimental o cuasiexperimental en contextos comparables, todas "
-                 f"favorables")
-    elif len(ev) or len(rs):
-        nivel = "Moderada"
-        partes = []
-        if len(rs):
-            partes.append(f"{len(rs)} {'revisión sistemática' if len(rs) == 1 else 'revisiones sistemáticas'} en "
-                          f"contextos comparables, con resultados mixtos o de calidad baja")
-        if len(ev):
-            partes.append(f"{len(ev)} {'evaluación primaria' if len(ev) == 1 else 'evaluaciones primarias'} en "
-                          f"contextos comparables" + (", no todas favorables" if len(ev) >= 2 else ""))
-        razon = lista_es(partes)
-    elif len(g):
-        nivel = "Limitada"
-        razon = ("solo estudios descriptivos, revisiones narrativas o estudios de contextos poco comparables"
-                 + (f" ({no_comp} de {len(g)} fuentes son de países de ingreso alto o no informan su ámbito)"
-                    if no_comp else ""))
-    else:
+    if not len(g):
         nivel, razon = "Sin evidencia identificada", "no se identificaron estudios"
-    assert nivel == solidez_registrada, f"la regla da {nivel} y la matriz {solidez_registrada}"
+    else:
+        comp = g[g.comparable]
+        rs = int((comp["Diseño del estudio"] == "Revisión sistemática").sum())
+        ev = int(comp["Diseño del estudio"].isin(PRIMARIOS).sum())
+        p_rs, p_ev = PESOS["Revisión sistemática"], PESOS["Experimental"]
+        puntos = int(rs * p_rs + ev * p_ev)
+        nivel = next(n for desde, n in NIVELES if puntos >= desde)
+        no_comp = len(g) - len(comp)
+        otros = len(comp) - rs - ev
+        partes = [f"{rs} {'revisión sistemática' if rs == 1 else 'revisiones sistemáticas'} de contexto comparable "
+                  f"({p_rs:g} puntos cada una)",
+                  f"{ev} {'evaluación experimental o cuasiexperimental' if ev == 1 else 'evaluaciones experimentales o cuasiexperimentales'} "
+                  f"de contexto comparable ({p_ev:g} punto cada una)"]
+        razon = f"{puntos} {'punto' if puntos == 1 else 'puntos'}, por {lista_es(partes)}"
+        no_suman = []
+        if otros:
+            no_suman.append(f"{otros} {'estudio descriptivo o revisión narrativa' if otros == 1 else 'estudios descriptivos o revisiones narrativas'}")
+        if no_comp:
+            no_suman.append(f"{no_comp} {'fuente' if no_comp == 1 else 'fuentes'} de países de ingreso alto o sin ámbito "
+                            f"informado")
+        if no_suman:
+            razon += f"; no suman {lista_es(no_suman)}"
+    assert nivel == nivel_registrado, f"la regla da {nivel} y la matriz {nivel_registrado}"
     return f"{nivel}: {razon}."
 
 
@@ -190,8 +189,9 @@ def relato_evidencia(clave):
         res = _minuscula(r["Resultado principal"]).rstrip(".").replace(": ", "; ", 1)
         direccion = str(r["Dirección"])
         if k == 0:
-            inicio = ("La evidencia más sólida proviene de" if diseno in ("Revisión sistemática", "Experimental",
-                                                                          "Cuasi experimental")
+            # «de mayor peso» por el diseño del estudio (numeral 2.4), no por juicio (DGIGND, 25-11-2026, comentario 1541)
+            inicio = ("Por su diseño, el estudio de mayor peso es" if diseno in ("Revisión sistemática", "Experimental",
+                                                                              "Cuasi experimental")
                       else "La evidencia disponible proviene de")
             frases.append(f"{inicio} {np_}: {res}.")
         elif peru:
@@ -231,7 +231,8 @@ def parrafos_tipo(t, tip, mt, me, nombre_serv, entidad_serv):
     servicios = [s.strip() for s in str(x.servicios).split(";")]
     nodo = x.nodo_modelo.split(": ", 1)
     nodo_txt = (f"la causa «{nodo[1]}»" if nodo[0] == "Causa" else f"el efecto «{nodo[1]}»")
-    p1 = (f"La PNIG implementó este tipo con {'el servicio' if len(servicios) == 1 else 'los servicios'} "
+    # «corresponde» y no «implementó»: algunos servicios de cada tipo no se implementaron (DGIGND, 25-11-2026)
+    p1 = (f"En la PNIG, este tipo corresponde {'al servicio' if len(servicios) == 1 else 'a los servicios'} "
           + lista_es([f"{s} ({nombre_serv[s]})" for s in servicios]) +
           f". La intervención consiste en {_minuscula(x.intervencion)}, dirigida a {_minuscula(x.poblacion)}. Su "
           f"mecanismo esperado es que produzca {_minuscula(x.resultado_esperado)} y actúe así sobre {nodo_txt} del "
@@ -244,9 +245,11 @@ def parrafos_tipo(t, tip, mt, me, nombre_serv, entidad_serv):
     if resto > 0:
         p2 += (f" Las otras {resto} fuentes que respaldan este tipo están en el Anexo 4." if resto > 1 else
                " La otra fuente que respalda este tipo está en el Anexo 4.")
-    sol = str(m.Solidez).lower()
+    sol = str(m["Cantidad de evidencia"]).lower()
     pert = "directa" if m["Pertinencia del resultado"] == "Directa" else "parcial (la evidencia mide otro resultado o " \
                                                                             "cubre solo una parte de la población)"
-    p3 = (resumen_tipo(g) + f" Con ese respaldo, la lógica causal de {'este servicio' if len(servicios) == 1 else 'estos servicios'} "
-          f"tiene evidencia {sol}, de dirección {str(m['Dirección']).lower()} y de pertinencia {pert}.")
+    pts = int(m["Puntaje"])
+    p3 = (resumen_tipo(g) + f" Con esos estudios, la evidencia sobre la lógica causal de "
+          f"{'este servicio' if len(servicios) == 1 else 'estos servicios'} es {sol} ({pts} "
+          f"{'punto' if pts == 1 else 'puntos'}), de dirección {str(m['Dirección']).lower()} y de pertinencia {pert}.")
     return p1, p2, p3

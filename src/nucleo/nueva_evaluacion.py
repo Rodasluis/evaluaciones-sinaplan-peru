@@ -81,9 +81,12 @@ def escalas(t, inicio, fin):
         salida["implementacion"] = {"componentes": list(imp["componentes"]),
                                     "minimo_componentes": int(imp["minimo_componentes"]),
                                     "anios_cierre": [max(inicio, fin - 1), fin]}
-    for clave in ("alineamiento", "solidez_evidencia", "recomendaciones_previas"):
+    for clave in ("alineamiento", "recomendaciones_previas"):
         if clave in e:
             salida[clave] = list(e[clave])
+    if "cantidad_evidencia" in e:   # pesos y niveles de la cantidad de evidencia (ADR-021)
+        ce = e["cantidad_evidencia"]
+        salida["cantidad_evidencia"] = {"pesos": dict(ce["pesos"]), "niveles": [dict(n) for n in ce["niveles"]]}
     salida["avance"] = AVANCE_PILOTO
     return salida
 

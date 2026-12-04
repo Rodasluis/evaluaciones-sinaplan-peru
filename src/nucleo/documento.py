@@ -512,6 +512,12 @@ class Documento:
         run._r.append(ref)
         return nid
 
+    def seguir(self, par, *piezas):
+        """Continúa un párrafo ya escrito (por ejemplo, después de una llamada de nota al pie en medio de la oración)."""
+        for texto, fmt in _partir(piezas):
+            _pieza(par, texto, fmt, None if self.informe else 22)
+        return par
+
     def salto(self):
         self.d.add_paragraph().add_run().add_break(WD_BREAK.PAGE)
 

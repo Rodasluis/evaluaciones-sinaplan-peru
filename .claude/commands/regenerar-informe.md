@@ -12,7 +12,9 @@ repositorio con `UV_OFFLINE=1 PYTHONUTF8=1` y detente en el primer error.
    coherencia y alineamiento, `rev_doc_matriz_incompatibilidades.py` (contraste con la matriz de la DPIGND, ADR-016).
 2. `uv run python src/analisis_pnig/rev_doc_estado_servicios.py`
 3. `uv run python src/analisis_pnig/rev_ind_indicadores.py`
-4. `uv run python src/analisis_pnig/rev_ind_3_presupuesto_dgignd.py`
+4. `uv run python src/analisis_pnig/rev_ind_3_presupuesto_dgignd.py` y
+   `uv run python src/analisis_pnig/rev_ind_5_cumplimiento_sector.py` (cumplimiento de los indicadores por sector,
+   ADR-022; agrupación en `02_insumos/sectores.yaml`)
 5. `uv run python src/analisis_pnig/rev_evi_evidencia.py`
 6. `uv run python src/analisis_pnig/sintesis_triangulacion.py`
 7. `uv run python src/analisis_pnig/figuras_informe.py`

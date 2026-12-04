@@ -10,17 +10,18 @@ Lee los insumos de 04_analisis/rev_evi_insumos/ (rev_evi_insumos.py y rev_evi_bu
 
 Criterios de inclusión (Anexo 6, ajustado el 2026-10-31): sin límite de año; las evaluaciones primarias (experimentales y
 cuasi experimentales) deben ser del Perú o de países de ingreso bajo o medio; las revisiones y los estudios descriptivos se
-admiten por su alcance. La solidez se calcula también con el criterio anterior (2010 a 2026, Perú o países de ingreso
-medio), solo como sensibilidad.
+admiten por su alcance. La cantidad de evidencia se calcula también con el criterio anterior (2010 a 2026, Perú o
+países de ingreso medio), solo como sensibilidad.
 
-Solidez (Anexo 6), por tipo de intervención y con las fuentes incluidas:
-  - sólida: al menos una revisión sistemática con resultado favorable cuya evidencia no sea de calidad baja, o al menos
-    dos evaluaciones con diseño explícito, todas con resultado favorable;
-  - moderada: evaluaciones aisladas con diseño explícito, o revisiones sistemáticas con resultados mixtos o de calidad
-    baja;
-  - limitada: solo estudios descriptivos, revisiones narrativas o evidencia de contextos poco comparables (países de
-    ingreso alto, o revisiones cuyo resumen no informa el ámbito);
+Cantidad de evidencia (ADR-021, reemplaza la solidez del Anexo 6), por tipo de intervención y con las fuentes incluidas:
+puntaje de los estudios de contexto comparable según su diseño (2 una revisión sistemática o metaanálisis, 1 una
+evaluación experimental o cuasi experimental; los demás no suman), con los pesos y niveles de la escala
+cantidad_evidencia de config.yaml:
+  - abundante: 6 puntos o más;
+  - moderada: 2 a 5;
+  - escasa: 0 o 1;
   - sin evidencia identificada.
+La regla no juzga la calidad de los estudios ni exige resultados favorables; la dirección se informa aparte.
 
 Uso (desde la raíz del repositorio, después de rev_evi_busqueda_academica.py y rev_evi_insumos.py):
     uv run --no-project --with openpyxl --with pandas python src/analisis_pnig/rev_evi_evidencia.py
@@ -42,7 +43,7 @@ ANIO_MIN_ANTERIOR = 2010
 DISENOS = {"Revisión sistemática", "Revisión narrativa", "Experimental", "Cuasi experimental", "Descriptivo"}
 PRIMARIOS = {"Experimental", "Cuasi experimental"}
 DIRECCIONES = {"Favorable", "Mixto", "Nulo", "Desfavorable", "Sin estimación"}
-SOLIDEZ = ["Sólida", "Moderada", "Limitada", "Sin evidencia identificada"]
+CANTIDAD = ["Abundante", "Moderada", "Escasa", "Sin evidencia identificada"]
 
 leer = lambda n: pd.read_csv(f"{INSUMOS}/{n}", dtype=str).fillna("")
 tip, bus, cri, ev = leer("tipologia.csv"), leer("busquedas.csv"), leer("cribado.csv"), leer("evidencia.csv")
@@ -95,27 +96,36 @@ ev["comparable"] = ~ev.ambito.str.startswith(("Ingreso alto", "No informado"))
 larga = ev.assign(tipo=ev.tipos.map(lista)).explode("tipo")
 
 
-from nucleo.evidencia import plausibilidad, solidez as _solidez  # noqa: E402,F401  (regla del núcleo)
+from nucleo.evidencia import cantidad_evidencia, parametros, plausibilidad  # noqa: E402  (regla del núcleo)
+
+PESOS, NIVELES = parametros(_cargar_config()["escalas"].get("cantidad_evidencia"))   # config.yaml (ADR-021)
 
 
-def solidez(g):
-    """Regla del Anexo 6 sobre las fuentes incluidas de un tipo (ver encabezado y nucleo.evidencia)."""
-    return _solidez(g, PRIMARIOS)
+def cantidad(g):
+    """Cantidad de evidencia de las fuentes incluidas de un tipo: (nivel, dirección, puntaje); ver nucleo.evidencia."""
+    return cantidad_evidencia(g, PESOS, NIVELES)
 
 
 filas = []
 for t in tip.itertuples():
     g = larga[larga.tipo == t.tipo]
-    nivel, direccion = solidez(g[g.incluida])
-    nivel_ant, _ = solidez(g[g.incluida_anterior])
+    nivel, direccion, puntos = cantidad(g[g.incluida])
+    nivel_ant, _, _ = cantidad(g[g.incluida_anterior])
+    inc = g[g.incluida]
+    n_rs = int((inc.comparable & (inc.diseno == "Revisión sistemática")).sum())
+    n_ev = int((inc.comparable & inc.diseno.isin(PRIMARIOS)).sum())
     filas.append({
         "Tipo": t.tipo, "Tipo de intervención": t.nombre, "Servicios": t.servicios, "Causa o efecto que atiende": t.nodo_modelo,
         "Resultado esperado": t.resultado_esperado,
         "Fuentes incluidas": ", ".join(g[g.incluida].id) or None,
         "Fuentes excluidas por el criterio": ", ".join(g[~g.incluida].id) or None,
-        "Solidez": nivel, "Dirección": direccion or None, "Pertinencia del resultado": t.pertinencia,
+        "Revisiones sistemáticas comparables": n_rs,
+        "Evaluaciones experimentales o cuasi experimentales comparables": n_ev,
+        "Otros estudios incluidos": len(inc) - n_rs - n_ev,
+        "Puntaje": puntos,
+        "Cantidad de evidencia": nivel, "Dirección": direccion or None, "Pertinencia del resultado": t.pertinencia,
         "Plausibilidad": plausibilidad(nivel, direccion, t.pertinencia),
-        "Solidez con el criterio anterior": nivel_ant,
+        "Cantidad con el criterio anterior": nivel_ant,
         "Cambia con el criterio anterior": "Sí" if nivel_ant != nivel else "No",
         "Búsquedas web": ", ".join(bus[bus.tipos.map(lambda s: t.tipo in lista(s))].id),
         "Estrategias académicas": ", ".join(est[est.tipo == t.tipo].id),
@@ -185,18 +195,18 @@ estado_manual = (f"Importadas {manual.estrategia.nunique()} estrategias ({', '.j
 
 # Matriz de evidencia con el formato del Anexo 6 (una fila por tipo y fuente)
 matriz = larga.merge(tip[["tipo", "nombre", "nodo_modelo"]], on="tipo").merge(
-    por_tipo[["Tipo", "Solidez"]], left_on="tipo", right_on="Tipo")
+    por_tipo[["Tipo", "Cantidad de evidencia"]], left_on="tipo", right_on="Tipo")
 matriz = matriz.assign(
     fuente=lambda d: d.id + ": " + d.referencia.str.extract(r"^(.*?\(\d{4}\))")[0].fillna(d.referencia.str[:60]),
     criterio=lambda d: d.incluida.map({True: "Incluida", False: "Excluida (país)"}))
 matriz["orden"] = matriz.id.str[1:].astype(int)
 matriz = matriz.sort_values(["tipo", "incluida", "orden"], ascending=[True, False, True])[[
     "tipo", "nombre", "nodo_modelo", "fuente", "diseno", "ambito", "calidad", "resultado_principal", "direccion",
-    "criterio", "Solidez"]].rename(columns={
+    "criterio", "Cantidad de evidencia"]].rename(columns={
         "tipo": "Tipo", "nombre": "Tipo de servicio", "nodo_modelo": "Causa que atiende", "fuente": "Fuente",
         "diseno": "Diseño del estudio", "ambito": "Ámbito", "calidad": "Calidad según la fuente",
         "resultado_principal": "Resultado principal", "direccion": "Dirección", "criterio": "Criterio de inclusión",
-        "Solidez": "Solidez del tipo"})
+        "Cantidad de evidencia": "Cantidad de evidencia del tipo"})
 
 # Plausibilidad por servicio (para REV_ALI.1)
 por_servicio = (tip.assign(codigo=tip.servicios.map(lista)).explode("codigo")[["codigo", "tipo"]]
@@ -204,8 +214,8 @@ por_servicio = (tip.assign(codigo=tip.servicios.map(lista)).explode("codigo")[["
                 .merge(serv[["codigo_corto", "servicio"]], left_on="codigo", right_on="codigo_corto"))
 clave = lambda c: tuple(int(i) for i in c.split("."))
 por_servicio = por_servicio.sort_values("codigo", key=lambda s: s.map(clave))
-por_servicio[["codigo", "tipo", "Tipo de intervención", "Solidez", "Dirección", "Plausibilidad",
-              "Solidez con el criterio anterior"]].rename(columns={"codigo": "Código", "tipo": "Tipo"}).to_csv(
+por_servicio[["codigo", "tipo", "Tipo de intervención", "Cantidad de evidencia", "Dirección", "Plausibilidad",
+              "Cantidad con el criterio anterior"]].rename(columns={"codigo": "Código", "tipo": "Tipo"}).to_csv(
     PLAUSIBILIDAD, index=False, encoding="utf-8")
 
 referencias = ev.assign(orden=ev.id.str[1:].astype(int)).sort_values("orden")[[
@@ -263,7 +273,7 @@ criterios = pd.DataFrame([
      "Después, lectura del resumen de los seleccionados, con decisión y motivo (hoja «Selección académica»). La hoja "
      "«Flujo por tipo» resume los registros recuperados, revisados, seleccionados e incluidos.", "Equipo evaluador"),
     ("Extracción", "En la ampliación del 31-10-2026 la extracción se orienta a la decisión: se extraen y verifican las "
-     "fuentes que pueden cambiar la solidez o la dirección de un tipo (todas en los tipos con evidencia limitada o de "
+     "fuentes que podían cambiar la clasificación o la dirección de un tipo (todas en los tipos con evidencia limitada o de "
      "dirección favorable, y las revisiones sistemáticas en los de evidencia moderada) y toda evaluación realizada en el "
      "Perú. Las demás fuentes pertinentes quedan como «Identificada, no extraída», porque una fuente más no cambia la "
      "clasificación de su tipo.", "Equipo evaluador"),
@@ -283,13 +293,15 @@ criterios = pd.DataFrame([
      "excluye evaluaciones peruanas previas a 2010 (Field, 2007; Ñopo et al., 2008; Perova y Vakis, 2009) y ensayos en "
      "países de ingreso bajo.", "Equipo evaluador"),
     ("Comparabilidad", "La evidencia de países de ingreso alto y la de revisiones cuyo resumen no informa el ámbito se "
-     "tratan como de contexto poco comparable: cuentan para la solidez limitada, no para la moderada o la sólida.",
+     "tratan como de contexto poco comparable: se registran, pero no suman al puntaje de la cantidad de evidencia.",
      "Equipo evaluador"),
-    ("Solidez", "Sólida: al menos una revisión sistemática favorable cuya evidencia no sea de calidad baja, o dos "
-     "evaluaciones con diseño explícito, todas favorables. Moderada: evaluaciones aisladas, o revisiones con resultados "
-     "mixtos o de calidad baja. Limitada: solo estudios descriptivos, revisiones narrativas o contextos poco comparables. "
-     "Sin evidencia identificada.", "Nota metodológica, Anexo 6; precisión del equipo evaluador"),
-    ("Plausibilidad", "Solidez y dirección de la evidencia del tipo de intervención al que pertenece el servicio. "
+    ("Cantidad de evidencia", "Puntaje de los estudios incluidos de contexto comparable según su diseño: 2 por cada "
+     "revisión sistemática o metaanálisis y 1 por cada evaluación experimental o cuasi experimental; los demás estudios "
+     "no suman. Abundante: 6 puntos o más; moderada: 2 a 5; escasa: 0 o 1. Sin evidencia identificada: ningún estudio. "
+     "La regla solo cuenta y pondera lo encontrado: no juzga la calidad de los estudios ni exige resultados favorables, "
+     "porque la revisión leyó sobre todo los resúmenes; la dirección se informa aparte.",
+     "Equipo evaluador (decisión del usuario del 2026-12-01, ADR-021); reemplaza la solidez del Anexo 6"),
+    ("Plausibilidad", "Cantidad y dirección de la evidencia del tipo de intervención al que pertenece el servicio. "
      "«Evidencia parcial» indica que la evidencia mide un resultado distinto del que persigue el servicio o cubre solo "
      "una parte de su población (por ejemplo, lactancia en lugar de permanencia laboral, o cuidado infantil y no de "
      "personas adultas mayores). Dirección mixta: resultados favorables junto con resultados nulos o no concluyentes.",
@@ -302,8 +314,9 @@ criterios = pd.DataFrame([
 ], columns=["Elemento", "Criterio", "Plano"])
 
 hojas = [("Matriz por tipo", por_tipo), ("Matriz de evidencia", matriz),
-         ("Plausibilidad por servicio", por_servicio[["codigo", "servicio", "tipo", "Tipo de intervención", "Solidez",
-                                                      "Dirección", "Plausibilidad", "Solidez con el criterio anterior"]]
+         ("Plausibilidad por servicio", por_servicio[["codigo", "servicio", "tipo", "Tipo de intervención",
+                                                      "Cantidad de evidencia", "Dirección", "Plausibilidad",
+                                                      "Cantidad con el criterio anterior"]]
           .rename(columns={"codigo": "Código", "servicio": "Servicio", "tipo": "Tipo"})),
          ("Flujo por tipo", flujo), ("Estrategias académicas", est), ("Descriptores", desc),
          ("Selección académica", seleccion), ("Resultados académicos", res.drop(columns="registro")),
@@ -333,6 +346,7 @@ with pd.ExcelWriter(SALIDA, engine="openpyxl") as xw:
             if ancho >= 40:
                 for c in col[1:]:
                     c.alignment = Alignment(wrap_text=True, vertical="top")
-print(por_tipo[["Tipo", "Solidez", "Dirección", "Solidez con el criterio anterior"]].to_string(index=False))
-print(por_tipo.Solidez.value_counts().reindex(SOLIDEZ, fill_value=0).to_dict())
+print(por_tipo[["Tipo", "Puntaje", "Cantidad de evidencia", "Dirección", "Cantidad con el criterio anterior"]]
+      .to_string(index=False))
+print(por_tipo["Cantidad de evidencia"].value_counts().reindex(CANTIDAD, fill_value=0).to_dict())
 print(flujo.iloc[-1].to_dict())

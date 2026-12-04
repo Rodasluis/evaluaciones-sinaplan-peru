@@ -61,6 +61,7 @@ PSI2 = f"{A}/REV_IND_2_calidad_fichas.xlsx"
 PSI3V = f"{A}/REV_IND_3_verificacion_presupuestal.xlsx"
 PSI3R = f"{A}/REV_IND_3_recursos_conduccion.xlsx"
 PSI4 = f"{A}/REV_IND_4_recalculo_OP3.xlsx"
+PSI5 = f"{A}/REV_IND_5_cumplimiento_sector.xlsx"
 FIE = f"{A}/REP_ENT_informacion_entidades.xlsx"
 FIEDC = f"{A}/REP_ENT_doble_codificacion.xlsx"
 REV = f"{A}/REV_EVI_matriz_evidencia.xlsx"
@@ -149,6 +150,14 @@ def _hoja(libro, hoja):
     return f"{libro.split('/')[-1]}, hoja «{hoja}»"
 
 
+def millones_soles(v):
+    """Monto en millones de soles con dos decimales, también por debajo del millón (estilo del informe)."""
+    return f"{fmt_num(v / 1e6, 2)} millones de soles"
+
+
+VINCULANTES = ("CEDAW", "Convención de Belém do Pará")
+
+
 def _conteo_valoracion(texto):
     m = re.match(r"(\d+) directa, (\d+) indirecta, (\d+) sin correspondencia", str(texto))
     return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
@@ -232,8 +241,10 @@ def cifras():
     # REV_ALI.4: normativa e internacional
     i4 = _leer(MAC, "REV_ALI.4 Por objetivo")
     o = _hoja(MAC, "REV_ALI.4 Por objetivo")
-    inter = [_conteo_valoracion(x) for x in i4["Valoración (internacional)"]]
-    C.put("intl", tuple(sum(x[i] for x in inter) for i in range(3)), o)
+    # observación de la DGIGND (2026-11-25, comentario 6427): solo los instrumentos internacionales vinculantes
+    tipo = lambda c: 0 if "(directa" in str(c) else 1 if "(indirecta" in str(c) else 2
+    celdas = [tipo(c) for col in VINCULANTES for c in i4[col]]
+    C.put("intl", tuple(celdas.count(i) for i in range(3)), o)
     C.put("ley_dir_op", i4.loc[i4["Valoración (Ley N.° 32535)"] == "Directa", "OP"].tolist(), o)
     C.put("ley_ind_op", i4.loc[i4["Valoración (Ley N.° 32535)"] == "Indirecta", "OP"].tolist(), o)
 
@@ -316,6 +327,14 @@ def cifras():
     C.put("serv25_con_valor", int(base.loc[base.Nivel == "Servicio", "Valor 2025"].notna().sum()),
           _hoja(PSI, "Base REV_IND.1"))
 
+    # REV_IND.5: cumplimiento de los indicadores por sector (ADR-022)
+    s5 = _leer(PSI5, "Servicio 2025 por sector")
+    C.put("sec_srv25", s5[s5.Sector != "Total"].set_index("Sector"), _hoja(PSI5, "Servicio 2025 por sector"))
+    an = _leer(PSI5, "Con nivel por año")
+    C.put("sec_anual", an[an.Sector != "Total"].set_index("Sector"), _hoja(PSI5, "Con nivel por año"))
+    C.put("sec_op", _leer(PSI5, "Objetivo por sector"), _hoja(PSI5, "Objetivo por sector"))
+    C.put("sec_servicios", _leer(PSI5, "Servicios por sector").set_index("Sector"), _hoja(PSI5, "Servicios por sector"))
+
     # REV_IND.2: calidad de las fichas
     r2 = _leer(PSI2, "Resumen").set_index("Atributo")
     o = _hoja(PSI2, "Resumen")
@@ -356,6 +375,10 @@ def cifras():
     C.put("cond_suma", cond, o + "; cálculo: DGIGND + DPIGND + DPPDM (las dos últimas desde el ROF 2023)")
     C.put("cond_var_22_23", (cond[2023] / cond[2022] - 1) * 100, C.origen["cond_suma"])
     C.put("dgignd_ejec", {a: dev[a]["DGIGND"] / pim[a]["DGIGND"] * 100 for a in dev}, o)
+    # conducción de la Política: meta de la DPIGND, con meta propia desde el ROF de 2023 (decisión del usuario,
+    # 2026-11-30, ante la observación de la DGIGND); hasta 2022 no puede separarse de la meta de la DGIGND
+    C.put("dpignd_dev", {a: dev[a]["DPIGND"] for a in dev if dev[a]["DPIGND"]}, o)
+    C.put("dpignd_ejec", {a: dev[a]["DPIGND"] / pim[a]["DPIGND"] * 100 for a in dev if pim[a]["DPIGND"]}, o)
     vd = _leer(PSI3R, "Vinculada directa").set_index("anio")
     o = _hoja(PSI3R, "Vinculada directa")
     C.put("act5001072", vd, o)
@@ -507,19 +530,19 @@ def cifras():
     mt = _leer(REV, "Matriz por tipo")
     o = _hoja(REV, "Matriz por tipo")
     C.put("rev_tipos", len(mt), o)
-    sol = mt.Solidez.value_counts()
-    for k in ("Sólida", "Moderada", "Limitada"):
+    sol = mt["Cantidad de evidencia"].value_counts()   # cantidad de evidencia (ADR-021)
+    for k in ("Abundante", "Moderada", "Escasa"):
         C.put(f"rev_{k.lower()}", int(sol.get(k, 0)), o)
-    lim = mt[mt.Solidez == "Limitada"]
+    lim = mt[mt["Cantidad de evidencia"] == "Escasa"]
     C.put("rev_lim", [(r.Tipo, r["Tipo de intervención"], r.Servicios) for _, r in lim.iterrows()], o)
     C.put("rev_parcial", mt.loc[mt["Pertinencia del resultado"] == "Parcial", "Tipo de intervención"].tolist(), o)
     C.put("rev_mixta", int((mt.Dirección == "mixta").sum()), o)
-    C.put("rev_tabla", mt[["Tipo", "Tipo de intervención", "Servicios", "Solidez", "Dirección",
+    C.put("rev_tabla", mt[["Tipo", "Tipo de intervención", "Servicios", "Cantidad de evidencia", "Dirección",
                            "Pertinencia del resultado"]], o)
     pl = _leer(REV, "Plausibilidad por servicio")
     o = _hoja(REV, "Plausibilidad por servicio")
-    sp = pl.Solidez.value_counts()
-    C.put("rev_serv", {k: int(sp.get(k, 0)) for k in ("Sólida", "Moderada", "Limitada")}, o)
+    sp = pl["Cantidad de evidencia"].value_counts()
+    C.put("rev_serv", {k: int(sp.get(k, 0)) for k in ("Abundante", "Moderada", "Escasa")}, o)
     ref = _leer(REV, "Referencias")
     C.put("rev_fuentes", len(ref), _hoja(REV, "Referencias"))
     # ENTREV: segmentos codificados de las entrevistas al nivel conductor y deducciones del equipo evaluador
@@ -650,6 +673,54 @@ def fuentes_legibles(h):
 
 # nombres de los libros y de sus hojas con que el informe los cita y el anexo técnico los publica (decisión del usuario,
 # 2026-11-07, ADR-010); el repositorio conserva los nombres con sigla (ADR-009)
+ARTICULO = {"PCM": "la PCM", "ONPE": "la ONPE"}
+
+
+def con_articulo(sector):
+    return ARTICULO.get(sector, f"el {sector}")
+
+
+def de_articulo(sector):
+    """«del MIMP», «de la PCM»."""
+    a = con_articulo(sector)
+    return "del " + a[3:] if a.startswith("el ") else "de " + a
+
+
+def cumplimiento_sector(C):
+    """Cifras del cumplimiento de los indicadores por sector (REV_IND.5) para el hallazgo I2-H5, la conclusión y el
+    resumen; todo sale del libro, sin cifras escritas a mano."""
+    s = C["sec_srv25"]
+    falla_cols = ["Alto con posible falla de planeación", "Bajo con posible falla de planeación"]
+    todos = [x for x in s.index if s.loc[x, "Con nivel de avance 2025"] == s.loc[x, "Indicadores de servicio"]]
+    m = s.loc["MIMP"]
+    partes_mimp = [(int(m["Alto"]), "en nivel alto"), (int(m["Alto con posible falla de planeación"]),
+                   "en alto con posible falla de planeación"), (int(m["Medio"]), "en medio"),
+                   (int(m["Bajo"] + m["Bajo con posible falla de planeación"]), "en bajo"),
+                   (int(m["Sin valor"]), "sin valor")]
+    sin_valor = [x for x in s.index if s.loc[x, "Sin valor"] > 0]
+    sin_sentido = [x for x in s.index if s.loc[x, "Sin sentido definido o no interpretable"] > 0]
+    sv = C["sec_servicios"]
+    sin_ind = [x for x in sv.index if sv.loc[x, "Indicadores de servicio"] == 0]
+    n_sin = len(sin_ind)
+    return {
+        "n_sec": len(s), "n_ind": int(s["Indicadores de servicio"].sum()), "todos": todos,
+        "todos_alto": int(s.loc[todos, "Alto"].sum()),
+        "todos_falla": int(s.loc[todos, "Alto con posible falla de planeación"].sum()),
+        "mimp_n": int(m["Indicadores de servicio"]),
+        "mimp_txt": lista_es([f"{v} {t}" for v, t in partes_mimp if v]),
+        "sin_valor": sin_valor,
+        "sin_valor_txt": lista_es([f"{de_articulo(x)} ({int(s.loc[x, 'Sin valor'])} de "
+                                   f"{int(s.loc[x, 'Indicadores de servicio'])})" for x in sin_valor]),
+        "sin_sentido_txt": lista_es([con_articulo(x) for x in sin_sentido]),
+        "falla": int(s[falla_cols].sum().sum()),
+        "n_falla_sec": int((s[falla_cols].sum(axis=1) > 0).sum()),
+        "sin_ind": sin_ind, "n_sin_ind": n_sin,
+        "sin_ind_txt": (f"Además, {n_sin} {'sector u organismo' if n_sin == 1 else 'sectores u organismos'} con servicios a "
+                        f"cargo no {'tuvo' if n_sin == 1 else 'tuvieron'} ningún indicador aprobado "
+                        f"({lista_es(sin_ind)})." if n_sin else ""),
+    }
+
+
 LIBROS_PUBLICOS = {
     "D1_D2_brechas_situacion_futura.xlsx": "Brechas_situacion_futura.xlsx",
     "D1_D2_brechas_departamentales.xlsx": "Brechas_departamentales.xlsx",
@@ -663,6 +734,7 @@ LIBROS_PUBLICOS = {
     "REV_IND_3_verificacion_presupuestal.xlsx": "Verificacion_presupuestal.xlsx",
     "REV_IND_3_presupuesto_dgignd.xlsx": "Presupuesto_DGIGND.xlsx",
     "REV_IND_4_recalculo_OP3.xlsx": "Recalculo_indicadores_OP3.xlsx",
+    "REV_IND_5_cumplimiento_sector.xlsx": "Cumplimiento_indicadores_sector.xlsx",
     "REP_ENT_informacion_entidades.xlsx": "Informacion_entidades.xlsx",
     "REP_ENT_doble_codificacion.xlsx": "Doble_codificacion.xlsx",
     "seguimiento_recomendaciones_previas.xlsx": "Seguimiento_recomendaciones.xlsx",
@@ -900,7 +972,7 @@ def hallazgos(C):
         return float(g.loc[g.anio.idxmin(), col])
     add("D1-H1", "D1", "Evolución de las brechas entre mujeres y hombres",
         f"Las brechas entre mujeres y hombres que describe el diagnóstico siguen presentes al cierre: las "
-        f"{C['brechas_n']} brechas medidas persisten en el último año disponible. De las {C['brechas_n'] - 1} que se "
+        f"{C['brechas_n']} brechas medidas no se cerraron en el último año disponible. De las {C['brechas_n'] - 1} que se "
         f"comparan desde 2019 con el mismo instrumento, {len(C['brechas_reduce'])} se reducen "
         f"({lista_es(C['brechas_reduce'])}) y {len(C['brechas_sincambio'])} no cambian de forma significativa "
         f"({lista_es(C['brechas_sincambio'])}); el trabajo no remunerado, que la ENUT solo permite comparar entre 2010 y "
@@ -935,7 +1007,7 @@ def hallazgos(C):
          _ev("Documental", "REV_DOC", "Brechas citadas en el diagnóstico de la PNIG.", "Documento de la PNIG, pp. 17 a "
              "26", "Documento de la PNIG")],
         "Sólido",
-        detalle=f"Las {C['brechas_n']} brechas del diagnóstico persisten al cierre: {len(C['brechas_reduce'])} se "
+        detalle=f"Las {C['brechas_n']} brechas del diagnóstico no se cerraron: {len(C['brechas_reduce'])} se "
                 f"reducen desde 2019 con el mismo instrumento, {len(C['brechas_sincambio'])} no cambian de forma significativa y "
                 f"el trabajo no remunerado se amplía ({lista_es(C['brechas_amplia'])}, en una "
                 f"comparación indicativa). En 2025, la tasa de actividad es de "
@@ -943,29 +1015,6 @@ def hallazgos(C):
                 f"{fmt_num(ult('tasa_actividad', 'Hombres'), 1)} % en los hombres.",
         salvedad="La comparación del trabajo no remunerado entre 2010 y 2024 es indicativa, porque la ENUT cambió de "
                  "instrumento entre ambas rondas.")
-    add("D1-H4", "D1", "Correspondencia con el nuevo marco normativo y conceptual",
-        f"El enunciado del problema público de la PNIG (discriminación estructural contra las mujeres) diverge del "
-        f"marco conceptual de igualdad de oportunidades y se clasifica como «se rediseña»; en el plano del problema "
-        f"público, {m5.loc['Problema público', 'Divergencia']} de "
-        f"{int(m5.loc['Problema público', ['Continuidad', 'Precisión', 'Divergencia']].sum())} elementos divergen y "
-        f"{m5.loc['Problema público', 'Precisión']} requieren precisión. La OGAJ concluye que el problema público "
-        f"de la PNIG, explicado desde patrones socioculturales y relaciones de género (numeral 1.4.2), y su finalidad, "
-        f"la igualdad de género (numeral 1.4.3), son incompatibles con el artículo 6.1 de la Ley N.° 32535 "
-        f"(MIMP, 2026e). Llega a esa conclusión sobre la base de los informes técnicos de la DGIGND, que sostienen que "
-        f"la cadena causal de la Política deriva de ese problema público, y de su matriz de incompatibilidades, que "
-        f"marca como incompatibles las {int(C['mic_norma'].iloc[0]['Disposiciones revisadas'])} disposiciones "
-        f"revisadas del decreto que aprobó la PNIG y de su Anexo (MIMP, 2026g, numeral 2.11).",
-        [_ev("Documental", "REV_ALI", "Correspondencia conceptual del problema público (elemento P01 y plano del "
-             "problema).", C.origen["mac5"], "Documento de la PNIG y marco conceptual"),
-         _ev("Documental", "REV_DOC", "Incompatibilidad del objeto de la PNIG con la Ley N.° 32535 (numerales 2.6.1 y "
-             "3.2).", "docs/fuentes/pnig/07_transicion_ley_32535/2026_mimp-ogaj_informe-d000926-2026_vigencia-normas-ley-28983.pdf", "Informe de la OGAJ"),
-         _ev("Documental", "REV_DOC", "Incompatibilidad del problema público y de la cadena causal de la PNIG "
-             "(numeral 2.11) y disposiciones de la PNIG marcadas como incompatibles en la matriz.", "docs/fuentes/pnig/07_transicion_ley_32535/2026_mimp-dgignd_informe-d000041-2026_sustento-vigencia-normas-ley-28983.pdf",
-             "Informes técnicos de la DGIGND")],
-        "Sólido", nota="No se contrastó en las entrevistas: la pregunta sobre el problema público de la nueva "
-        "política no se formuló.",
-        detalle="El problema público de la PNIG diverge del marco de igualdad de oportunidades; la OGAJ considera "
-                "incompatibles su modelo del problema y su finalidad con el artículo 6.1 de la Ley N.° 32535.")
     add("D1-H2", "D1", "Manifestaciones medidas por los indicadores de los OP",
         f"Las manifestaciones del problema que medían los indicadores de los OP mejoraron sin desaparecer: "
         f"{C['op_mejora']} de {C['op_ind']} indicadores mejoraron frente a su línea de base, "
@@ -1031,7 +1080,8 @@ def hallazgos(C):
     add("D1-H5", "D1", "Brechas por departamento",
         f"Las brechas se presentan en casi todo el territorio y su reducción se concentra en pocos departamentos. En 2025, la "
         f"brecha en desventaja de las mujeres es significativa en {desv('tasa_actividad')} de "
-        f"{n_amb('tasa_actividad')} departamentos (incluidos el Callao, Lima Metropolitana y Región Lima) en la tasa de "
+        f"{n_amb('tasa_actividad')} ámbitos departamentales (los 24 departamentos, con Lima Metropolitana y Región Lima "
+        f"por separado, y el Callao) en la tasa de "
         f"actividad, en {desv('ingreso_laboral')} en el ingreso laboral y en {desv('sin_ingresos')} en la población "
         f"sin ingresos propios. Entre 2019 y 2025, la brecha de población sin ingresos propios se redujo de forma "
         f"significativa en {len(deps('sin_ingresos', 'Se reduce'))} departamentos "
@@ -1041,7 +1091,7 @@ def hallazgos(C):
         f"esperados en 26 pruebas al 5 %). Con la ENDES, la violencia de pareja, el embarazo adolescente y la demanda "
         f"insatisfecha de planificación familiar no tienen estimaciones confiables por departamento en 2025 (coeficiente "
         f"de variación mayor a 15 % en {referenciales('violencia_fisica_o_sexual_12m')}, "
-        f"{referenciales('embarazo_adolescente')} y {referenciales('demanda_insatisfecha')} de 26 departamentos); con esa "
+        f"{referenciales('embarazo_adolescente')} y {referenciales('demanda_insatisfecha')} de 26 ámbitos); con esa "
         f"salvedad, la violencia de pareja disminuye de forma significativa entre 2019 y 2025 en {len(mejora_v)} departamentos. "
         f"En participación política, los departamentos sin ninguna alcaldesa son {int((alc['2019/2022'] == 0).sum())} en "
         f"2019–2022, {int((alc['2023/2026'] == 0).sum())} en 2023–2026 y {int((alc['2027/2030'] == 0).sum())} en la "
@@ -1059,7 +1109,7 @@ def hallazgos(C):
              "la ONPE), con sexo por nombre.", C.origen["dep_participacion"], "Resultados de 2026 (JNE y ONPE)")],
         "Sólido",
         detalle=f"En 2025 la brecha en desventaja de las mujeres es significativa en {desv('tasa_actividad')} de "
-                f"{n_amb('tasa_actividad')} departamentos en la tasa de actividad y en {desv('ingreso_laboral')} en el "
+                f"{n_amb('tasa_actividad')} ámbitos departamentales en la tasa de actividad y en {desv('ingreso_laboral')} en el "
                 f"ingreso laboral. Desde 2019, la brecha de población sin ingresos propios solo se redujo en "
                 f"{len(deps('sin_ingresos', 'Se reduce'))} departamentos.",
         nota="Las autoridades de 2027–2030 provienen de resultados preliminares de la ONPE, pendientes de proclamación "
@@ -1074,7 +1124,7 @@ def hallazgos(C):
         f"{queda_sin_valor(C)}. Con los datos de 2024, {C['op_alto_2024']} indicadores quedaron en "
         f"nivel alto, {C['op_medio_2024']} en medio, {C['op_bajo_2024']} en bajo y {C['op_sinvalor_2024']} sin valor. "
         f"Las metas de la ficha llegaban a 2025; la trayectoria hasta el horizonte de 2030 no se proyectó en las fichas oficiales, aunque esta "
-        f"evaluación presenta escenarios referenciales (numeral 5.4).",
+        f"evaluación presenta escenarios referenciales (numeral 5.5).",
         [_ev("Cuantitativa", "REV_IND", "Semaforización anual de los indicadores de OP.",
              C.origen["resumen_semaforo"], "Reportes de seguimiento (RS)"),
          _ev("Cuantitativa", "REV_IND", "Contraste de valores y metas con el consolidado de la OMEP y el formulario.",
@@ -1115,10 +1165,10 @@ def hallazgos(C):
         f"La situación futura deseada cubría las tres causas y los cuatro efectos del modelo, pero se medía con "
         f"indicadores que no siempre eran los de los OP: de {corr.sum()} enunciados, {corr.get('Misma', 0)} usaban el mismo "
         f"indicador del OP, {corr.get('Aproximada', 0)} uno aproximado, {corr.get('Distinta', 0)} uno distinto y "
-        f"{corr.get('Sin indicador', 0)} ninguno. Al ritmo observado, solo el embarazo adolescente alcanzaría su meta "
+        f"{corr.get('Sin indicador', 0)} ninguno. Al ritmo observado, solo el embarazo adolescente hubiera alcanzado su meta "
         f"al 2030 ({fmt_num(sfd.loc['SFD7', 'Último valor'], 1)} % en 2025 frente a 7,2 %); la tolerancia social "
         f"(proyección de {fmt_num(sfd.loc['SFD1', 'Valor 2030'], 1)} % frente a 36,8 %) y la violencia "
-        f"de pareja ({fmt_num(sfd.loc['SFD3', 'Valor 2030'], 1)} % frente a 2,4 %) no la alcanzarían. La meta de "
+        f"de pareja ({fmt_num(sfd.loc['SFD3', 'Valor 2030'], 1)} % frente a 2,4 %) no la hubieran alcanzado. La meta de "
         f"congresistas se alcanzó en el periodo 2021–2026 ({fmt_num(sfd.loc['SFD4a', 'Último valor'], 1)} %), pero el "
         f"Congreso elegido en 2026, que estará en funciones en 2030, tiene "
         f"{fmt_num(sfd.loc['SFD4a', 'Valor 2030'], 1)} % de mujeres (70 de 190, según la ONPE): "
@@ -1152,10 +1202,11 @@ def hallazgos(C):
               "ENTREV-DGIGND-036", "ENTREV-DGIGND-053"),
         "Sólido",
         detalle=f"De {corr.sum()} enunciados de la situación futura, solo {corr.get('Misma', 0)} se medían con el mismo "
-                f"indicador del OP. Al ritmo observado, solo el embarazo adolescente alcanzaría su meta al 2030; la de "
+                f"indicador del OP. Al ritmo observado, solo el embarazo adolescente hubiera alcanzado su meta al 2030; la de "
                 f"congresistas se alcanzó en 2021, pero el Congreso elegido en 2026 tiene "
                 f"{fmt_num(sfd.loc['SFD4a', 'Valor 2030'], 1)} % de mujeres.",
-        salvedad="La proyección al 2030 es lineal, con el ritmo observado, y no es un pronóstico.",
+        salvedad="La proyección realizada por esta evaluación al 2030 es lineal, con el ritmo observado, y no es un "
+                 "pronóstico.",
         nota="Las alcaldías y los gobiernos regionales 2027–2030 provienen de resultados preliminares de la ONPE, "
              "pendientes de proclamación del JNE.")
 
@@ -1164,8 +1215,8 @@ def hallazgos(C):
         f"La cadena causal estuvo casi completa: {C['lin_total'] - len(C['lin_sin_serv'])} de {C['lin_total']} "
         f"lineamientos tuvieron al menos un servicio (el lineamiento {lista_es(C['lin_sin_serv'])} no tuvo ninguno) y "
         f"{n - len(C['serv_sin_causa'])} de {n} servicios tuvieron una causa o un efecto del modelo consignado en la "
-        f"matriz de consistencia (faltaron {lista_es(C['serv_sin_causa'])}). La DGIGND matiza la solidez de esa "
-        f"cadena: la prisa de la formulación no dejó tiempo para analizarla, y la evaluación de diseño del CEPLAN "
+        f"matriz de consistencia (faltaron {lista_es(C['serv_sin_causa'])}). La DGIGND matiza esa "
+        f"conclusión: la prisa de la formulación no dejó tiempo para analizarla, y la evaluación de diseño del CEPLAN "
         f"recomendó revisar la teoría de cambio de los servicios.",
         [_ev("Documental", "REV_ALI", "Lineamientos y servicios frente al Anexo 5 de la PNIG.",
              C.origen["lin_total"], "Documento de la PNIG (Anexo 5)"),
@@ -1209,22 +1260,22 @@ def hallazgos(C):
                  "pero no se obtuvo.",
         nota="Los indicadores del PEMIG se clasificaron por tipo con las definiciones de la guía de indicadores del "
              "CEPLAN (CEPLAN, 2024c, pp. 61 y 62).")
-    add("D3-H3", "D3", "Solidez de la evidencia por tipo de servicio",
-        f"La evidencia respalda la lógica causal de la mayoría de los servicios: de {C['rev_tipos']} tipos de "
-        f"intervención, {C['rev_sólida']} tienen evidencia sólida, {C['rev_moderada']} moderada y "
-        f"{C['rev_limitada']} limitada ({lista_es([t[1].lower() for t in lim])}), que comprendían "
-        f"{C['rev_serv']['Limitada']} servicios. La dirección de los efectos es mixta en {C['rev_mixta']} tipos y la "
+    add("D3-H3", "D3", "Cantidad de evidencia por tipo de servicio",
+        f"La literatura respalda la lógica causal de la mayoría de los servicios: de {C['rev_tipos']} tipos de "
+        f"intervención, {C['rev_abundante']} tienen evidencia abundante, {C['rev_moderada']} moderada y "
+        f"{C['rev_escasa']} escasa ({lista_es([t[1].lower() for t in lim])}), que comprendían "
+        f"{C['rev_serv']['Escasa']} servicios. La dirección de los efectos es mixta en {C['rev_mixta']} tipos y la "
         f"evidencia mide un resultado solo en parte pertinente en {len(C['rev_parcial'])}. La DGIGND advierte que, "
         f"al decidir las alternativas de solución, se descartaron las más costosas y se adoptaron sustitutos mínimos.",
         [_ev("Literatura", "REV_EVI", f"Matriz por tipo de intervención ({C['rev_fuentes']} fuentes: revisiones "
-             "sistemáticas y evaluaciones), con la regla de solidez del Anexo 6.", C.origen["rev_tipos"],
+             "sistemáticas y evaluaciones), con la regla de cantidad de evidencia del numeral 2.4.", C.origen["rev_tipos"],
              "Literatura especializada", n_fuentes=C["rev_fuentes"]),
          _ev("Documental", "REV_ALI", "Causa o efecto que atiende cada servicio.", C.origen["serv_sin_causa"],
              "Documento de la PNIG (Anexo 5)")]
         + ges(C, "Selección de alternativas de solución por su costo.", "ENTREV-DGIGND-052"),
         "Sólido",
-        detalle=f"De {C['rev_tipos']} tipos de intervención, {C['rev_sólida']} tienen evidencia sólida, "
-                f"{C['rev_moderada']} moderada y {C['rev_limitada']} limitada; la dirección de los efectos es mixta en "
+        detalle=f"De {C['rev_tipos']} tipos de intervención, {C['rev_abundante']} tienen evidencia abundante, "
+                f"{C['rev_moderada']} moderada y {C['rev_escasa']} escasa; la dirección de los efectos es mixta en "
                 f"{C['rev_mixta']} tipos.")
 
     # D4
@@ -1237,18 +1288,6 @@ def hallazgos(C):
          _ev("Documental", "REV_ALI", "Alineamiento declarado por la PNIG en 2019.",
              _hoja(MAC, "REV_ALI.2 Declarado 2019"), "Documento de la PNIG")],
         "Sólido")
-    add("D4-H2", "D4", "Alineamiento con los instrumentos de la transición",
-        f"El alineamiento se debilita con los instrumentos de la transición: de {sum(vt)} relaciones, {vt[0]} son "
-        f"directas, {vt[1]} indirectas y {vt[2]} sin correspondencia. La PGG 2026 (D.S. N.° 043-2026-PCM) no "
-        f"corresponde a ningún OP ({C['pgg043_sin']} de 6) y la PGG 2026–2031 (D.S. N.° 127-2026-PCM) no "
-        f"corresponde a {lista_es(C['pgg127_sin_op'])}.",
-        [_ev("Documental", "REV_ALI", "Relaciones por OP con PGG 2026, PGG 2026–2031, PEDN actualizado y PESEM "
-             "2024–2030.", C.origen["vert_transicion"], "Instrumentos de planeamiento nacional"),
-         _ev("Documental", "REV_ALI", "Registro de citas por instrumento.", _hoja(MAC, "REV_ALI.2 Registro"),
-             "Normas de aprobación de la PGG"),
-         _ev("Documental", "REV_ALI", "Objetivos prioritarios de la PNIG que se contrastan.",
-             _hoja(MAC, "REV_ALI.2 Por objetivo"), "Documento de la PNIG")],
-        "Sólido")
     add("D4-H3", "D4", "Duplicidades y complementariedades con otras políticas",
         f"La articulación horizontal muestra duplicidades: en {C['hor_rel']} relaciones con {C['hor_pol']} políticas "
         f"nacionales afines hay {C['hor_dup']} duplicidades, {C['hor_comp']} complementariedades y {C['hor_vac']} "
@@ -1260,29 +1299,32 @@ def hallazgos(C):
              seg(C, "FORM-2025-IOP.04.01-causa_dificultad"), "Formulario de seguimiento")],
         "Con respaldo parcial", nota="El formulario se refiere a la duplicidad de funciones entre entidades, no de "
         "servicios entre políticas: coincide en el sentido, no en el objeto.")
-    add("D4-H4", "D4", "Correspondencia con compromisos internacionales y con la Ley N.° 32535",
-        f"La correspondencia con los compromisos internacionales es alta: de {sum(C['intl'])} relaciones, "
-        f"{C['intl'][0]} son directas, {C['intl'][1]} indirectas y {C['intl'][2]} sin correspondencia. Frente a la "
-        f"Ley N.° 32535, la relación es directa para {lista_es(C['ley_dir_op'])} e indirecta para "
-        f"{lista_es(C['ley_ind_op'])}.",
-        [_ev("Documental", "REV_ALI", "CEDAW, observaciones finales 2022, Belém do Pará, Beijing, ODS 5 y Estrategia "
-             "de Montevideo.", C.origen["intl"], "Instrumentos internacionales"),
-         _ev("Documental", "REV_ALI", "Artículos de la Ley N.° 32535.", C.origen["ley_dir_op"], "Ley N.° 32535")],
+    add("D4-H4", "D4", "Correspondencia con los instrumentos internacionales vinculantes",
+        f"La correspondencia con los instrumentos internacionales vinculantes (la CEDAW y la Convención de Belém do "
+        f"Pará) es alta: de {sum(C['intl'])} relaciones, {C['intl'][0]} son directas, {C['intl'][1]} indirectas y "
+        f"{C['intl'][2]} sin correspondencia.",
+        [_ev("Documental", "REV_ALI", "CEDAW: artículos con los que se vincula cada OP.", C.origen["intl"], "CEDAW"),
+         _ev("Documental", "REV_ALI", "Convención de Belém do Pará: artículos con los que se vincula cada OP.",
+             C.origen["intl"], "Convención de Belém do Pará")],
         "Sólido")
 
     # D5
     add("D5-H1", "D5", "Atributos de las fichas técnicas",
         f"Las fichas técnicas no cumplieron el estándar del SINAPLAN en atributos críticos: de {C['fichas_total']} "
         f"fichas, {C['ficha_lb_nc']} no tenían línea de base con año y valor (y {C['ficha_lb_parc']} la tenían "
-        f"incompleta), en ninguna constaba la desagregación por territorio y grupo ({C['ficha_desag_nc']}), "
-        f"{C['ficha_sentido_obs']} tenían observado el sentido esperado, y las {C['op_fichas_total']} fichas de OP "
-        f"quedan observadas.",
+        f"incompleta), {C['ficha_sentido_obs']} tenían observado el sentido esperado, y las "
+        f"{C['op_fichas_total']} fichas de OP quedan observadas. Además, en ninguna constaba la desagregación por "
+        f"territorio y grupo ({C['ficha_desag_nc']}), que el formato de ficha de la PNIG no tenía como campo "
+        f"obligatorio (la guía la admite como campo adicional, p. 86).",
         [_ev("Documental", "REV_IND", "Matriz de atributos frente a la Guía de indicadores del CEPLAN.",
              C.origen["fichas_total"], "Fichas técnicas"),
          _ev("Documental", "REV_ALI", "Dictamen de las fichas por OP.", C.origen["op_fichas_obs"],
              "Documento de la PNIG (Anexo 5)")]
         + ges(C, "Formulación de los indicadores de los OP.", "ENTREV-OGMEPGD-019", "ENTREV-OGPPM-014"),
         "Sólido",
+        detalle=f"De {C['fichas_total']} fichas, {C['ficha_lb_nc']} no tenían línea de base con año y valor y "
+                f"{C['ficha_sentido_obs']} tenían observado el sentido esperado; ninguna preveía la desagregación, que el "
+                f"formato de ficha de la PNIG no exigía.",
         salvedad="La OGMEPGD considera bien formulados la mayoría de los indicadores de los OP. La diferencia se "
                  "explica porque la revisión valora los atributos de la ficha (línea de base, desagregación y sentido) y "
                  "no el enunciado del indicador. La OGPPM agrega que los indicadores se formularon como descriptivos y "
@@ -1291,8 +1333,8 @@ def hallazgos(C):
         f"Las fichas se modificaron mediante actas de validación de 2022 y 2023, varias no ratificadas, y el reporte "
         f"tuvo discrepancias: el panel del formulario registró {C['panel_disc']} discrepancias con las demás "
         f"fuentes de seguimiento. Además, el aplicativo de seguimiento que el CEPLAN puso en marcha en 2026 solo "
-        f"considera los indicadores aprobados por decreto supremo, los de la PNIG y del PEMIG, y no los aprobados en "
-        f"los protocolos; según la OGPPM, el MIMP no logró que se incorporaran.",
+        f"considera los indicadores aprobados por decreto supremo, los de la PNIG, y los aprobados en los protocolos "
+        f"para el 2025 se incluyeron como «complementarios»; según la OGPPM, el MIMP no logró que se incorporaran.",
         [_ev("Documental", "REV_IND", "Observación de conjunto «Modificación de fichas».", _hoja(PSI2, "Conjunto"),
              "Actas de validación de fichas"),
          _ev("Cuantitativa", "REP_ENT", "Discrepancias del panel por indicador.", C.origen["panel_disc"],
@@ -1309,7 +1351,7 @@ def hallazgos(C):
         f"Ejemplos: SERVIR calcula la brecha salarial con la planilla electrónica y no con la ENAHO que fija la ficha, "
         f"y la ENARES, fuente del indicador del OP6, no se aplicó con la periodicidad prevista. El nivel conductor "
         f"agrega una causa de origen: la premura con que se aprobaron la Política y el PEMIG no dejó tiempo para "
-        f"negociar con las entidades indicadores de calidad, y se aceptaron los que ellas propusieron (OGPPM y DGIGND).",
+        f"conocer el servicio y negociar con las entidades indicadores de calidad, y se aceptaron los que ellas propusieron (OGPPM y DGIGND).",
         [_ev("Entidades", "REP_ENT", "Códigos D5 del libro de códigos.", C.origen["fie_cod_total"],
              "Formulario de seguimiento e informes LIO"),
          _ev("Entidades", "REP_ENT", "Fuente distinta de la ficha (SERVIR).", seg(C, "FORM-2025-IOP.05.02-falla_abajo"),
@@ -1396,70 +1438,6 @@ def hallazgos(C):
              "Fichas técnicas")],
         "Sólido")
 
-    # D7
-    tot = lambda plano: int(m5.loc[plano, ["Continuidad", "Precisión", "Divergencia"]].sum())
-    add("D7-H1", "D7", "Correspondencia conceptual en cuatro planos",
-        f"El nuevo marco mantiene la mayor parte de la estructura y de los servicios, pero diverge en el plano "
-        f"conceptual: en ese plano {m5.loc['Conceptual', 'Divergencia']} de {tot('Conceptual')} elementos divergen, "
-        f"frente a {m5.loc['Estructura de la Política', 'Divergencia']} de {tot('Estructura de la Política')} en la "
-        f"estructura de la Política y {m5.loc['Servicios', 'Divergencia']} de {tot('Servicios')} en los servicios. "
-        f"{m5.loc['Servicios', 'Se mantiene']} servicios se mantienen, {m5.loc['Servicios', 'Se ajusta']} se "
-        f"ajustan y {m5.loc['Servicios', 'Se rediseña']} se rediseñan ({lista_es(C['mac5_serv_rediseña'])}). En "
-        f"la entrevista (5 de noviembre de 2026), la DGIGND no preveía cambios de fondo: consideraba que la definición "
-        f"del enfoque era todavía general y que su operacionalización dependía de los lineamientos de "
-        f"transversalización en elaboración. Sus informes técnicos del 9 de noviembre concluyen en cambio que la "
-        f"incompatibilidad alcanza al objeto de la Política (su problema público, su finalidad y la cadena causal de la "
-        f"que derivan objetivos, lineamientos y servicios) (MIMP, 2026g, 2026h, 2026i), y sobre esa base la OGAJ "
-        f"considera que la PNIG perdió vigencia el 25 de diciembre de 2025 (MIMP, 2026e). La matriz de "
-        f"incompatibilidades que acompaña esos informes coincide con la clasificación de esta evaluación en "
-        f"{int(C['mic_conc']['Coinciden'])} de los {int(C['mic_conc']['Servicios'])} servicios (acuerdo de "
-        f"{fmt_num(C['mic_conc']['Acuerdo simple (%)'], 1)} % y kappa de {fmt_num(C['mic_conc']['Kappa de Cohen'], 2)}): "
-        f"las dos rediseñan los servicios de educación sexual integral y las "
-        f"{int(C['mic_conc']['Discrepancias entre «Se mantiene» y «Se ajusta»'])} diferencias son entre mantener y "
-        f"ajustar un servicio.",
-        [_ev("Documental", "REV_ALI", "Clasificación por plano con cita de la PNIG y del nuevo marco.",
-             C.origen["mac5"], "Documento de la PNIG y marco conceptual")]
-        + ges(C, "Lectura de la DGIGND sobre el nuevo marco conceptual.", "ENTREV-DGIGND-041", "ENTREV-DGIGND-042",
-              "ENTREV-DGIGND-044")
-        + [_ev("Documental", "REV_DOC", "Alcance de la incompatibilidad según los informes técnicos de la DGIGND, la "
-               "DPIGND y la DTEG del 9 de noviembre de 2026 (conclusiones 3.6 a 3.10).", "docs/fuentes/pnig/07_transicion_ley_32535/2026_mimp-dgignd_informe-d000041-2026_sustento-vigencia-normas-ley-28983.pdf",
-               "Informes técnicos de la DGIGND"),
-           _ev("Documental", "REV_DOC", "Contraste de la clasificación de los servicios con la matriz de "
-               "incompatibilidades.", "REV_DOC_matriz_incompatibilidades.xlsx, hojas «Concordancia» y «Servicios»",
-               "Matriz de incompatibilidades de la DGIGND"),
-           _ev("Documental", "REV_DOC", "Pérdida de vigencia de la PNIG (numerales 2.3, 2.7.2 y 3.2).", "docs/fuentes/pnig/07_transicion_ley_32535/2026_mimp-ogaj_informe-d000926-2026_vigencia-normas-ley-28983.pdf",
-               "Informe de la OGAJ")],
-        "Con respaldo parcial", nota="Las fuentes coinciden en la divergencia conceptual; la lectura de la DGIGND en la "
-        "entrevista, previa a sus informes técnicos y a la opinión de la OGAJ, no preveía cambios de fondo. La "
-        "entrevista fue grupal y se atribuye al órgano. La matriz se tradujo a las categorías de la evaluación con una "
-        "regla fija (numeral 3.2).",
-        detalle=f"El nuevo marco mantiene la mayoría de los servicios, pero diverge en el plano conceptual "
-                f"({m5.loc['Conceptual', 'Divergencia']} de {tot('Conceptual')} elementos); la matriz de la DPIGND "
-                f"coincide en {int(C['mic_conc']['Coinciden'])} de {int(C['mic_conc']['Servicios'])} servicios. Según la "
-                f"DGIGND y la OGAJ, la incompatibilidad alcanza al objeto de la Política, que perdió vigencia el 25 de "
-                f"diciembre de 2025.")
-    add("D7-H2", "D7", "Elementos que se rediseñan",
-        "Las divergencias se concentran en el enfoque de género como categoría de análisis, el problema público de "
-        "discriminación estructural, la diversidad de las mujeres, la autonomía física y la relación con el enfoque "
-        "de familia. La DGIGND coincide en los cambios que derivan de la Ley N.° 32535 (la ley ya no habla de "
-        "educación sexual integral, pone énfasis en la familia y la salud integral debe abordarse desde las "
-        "competencias del MIMP), pero ve continuidad en el marco contra la discriminación, que remite a la CEDAW, a la "
-        "Convención de Belém do Pará y a la Ley N.° 30364. Su matriz de incompatibilidades precisa esos cambios "
-        "servicio por servicio: declara incompatible la educación sexual integral (servicios 2.2.1 y 2.2.2) y pide "
-        "prestar otros sin elementos del enfoque de género, como las «nuevas masculinidades» del servicio 1.2.2 o la "
-        "formación técnica y superior «con enfoque de género» del 4.3.3 (MIMP, 2026g).",
-        [_ev("Documental", "REV_ALI", "Elementos con divergencia para contrastar con la DGIGND.",
-             C.origen["mac5_entrevista"], "Documento de la PNIG y marco conceptual")]
-        + ges(C, "Cambios y continuidades del nuevo marco según la DGIGND.", "ENTREV-DGIGND-040", "ENTREV-DGIGND-043")
-        + [_ev("Documental", "REV_DOC", "Contenidos incompatibles y compatibles por grupo de servicios (hoja de la "
-               "PNIG, numeral 3 del Anexo).", "docs/fuentes/pnig/07_transicion_ley_32535/2026_mimp-dpignd_matriz-incompatibilidades-ley-32535.xlsx", "Matriz de incompatibilidades de la DGIGND"),
-           _ev("Documental", "REV_DOC", "Contenidos incompatibles y compatibles identificados en la matriz de la DGIGND "
-               "(numerales 2.3.2 y 2.8.2).", "docs/fuentes/pnig/07_transicion_ley_32535/2026_mimp-ogaj_informe-d000926-2026_vigencia-normas-ley-28983.pdf", "Informe de la OGAJ")],
-        "Con respaldo parcial",
-        detalle="Las divergencias con el nuevo marco se concentran en el enfoque de género como categoría, el problema "
-                "público, la diversidad de las mujeres, la autonomía física y la relación con el enfoque de familia; la "
-                "DGIGND ve continuidad en el marco contra la discriminación.")
-
     # I1
     g_op2 = C["grd"][C["grd"]["Código"].astype(str).str.startswith("2")]
     op2_n, op2_prot = len(g_op2), int((g_op2["Protocolo aprobado"] == "Sí").sum())
@@ -1514,7 +1492,7 @@ def hallazgos(C):
         "los informes de gobernanza de la CONAIG. El nivel conductor coincide y precisa por qué se demoraron los "
         "protocolos: los que estaban listos a nivel técnico se retrasaban en la alta dirección de las entidades o "
         "volvían a revisarse con los cambios de gestión; pesaron la baja prioridad del tema y la falta de personal en "
-        "sectores como el Minsa; normas sectoriales y la nueva ley frenaron los del Minedu; la implementación de la Política se vio afectada por la "
+        "sectores como el Minsa; normas sectoriales frenaron los del Minedu; la implementación de la Política se vio afectada por la "
         "pandemia desde 2020, y algunas entidades no aprobaban protocolos que no podían financiar (DGIGND). Las frecuencias indican cuántas veces se mencionó cada factor, no su peso ni su efecto.",
         [_ev("Entidades", "REP_ENT", "Segmentos con sentido de dificultad, por código I1.", C.origen["fie_dif_top"],
              "Formulario de seguimiento e informes LIO"),
@@ -1630,15 +1608,35 @@ def hallazgos(C):
         f"2021 y de las ERM 2022 hasta las elecciones de 2026, por lo que su valor de 2024 y 2025 es el de 2023. El "
         f"componente de candidatas de las ERM 2022 usa el porcentaje que publica el JNE (43,0 %), que no da conteos.")
 
+    # I2-H5: cumplimiento de los indicadores por sector (ADR-022)
+    cs = cumplimiento_sector(C)
+    add("I2-H5", "I2", "Cumplimiento de los indicadores por sector",
+        f"El cumplimiento de los indicadores de servicio fue desigual entre sectores. En 2025, {len(cs['todos'])} de los "
+        f"{cs['n_sec']} sectores u organismos con indicadores tuvieron todos sus indicadores con nivel de avance "
+        f"({lista_es(cs['todos'])}): {cs['todos_alto']} en nivel alto y {cs['todos_falla']} en alto con posible falla de "
+        f"planeación. El MIMP, que concentró {cs['mimp_n']} de los {cs['n_ind']} indicadores, combinó "
+        f"{cs['mimp_txt']}. Quedaron sin valor indicadores {cs['sin_valor_txt']}, y en {cs['sin_sentido_txt']} el "
+        f"único indicador no tuvo sentido definido. Los {cs['falla']} niveles con posible falla de planeación se "
+        f"repartieron en {cs['n_falla_sec']} sectores u organismos. {cs['sin_ind_txt']}",
+        [_ev("Cuantitativa", "REV_IND", "Semaforización de los indicadores de servicio 2019–2025, por sector.",
+             C.origen["sec_srv25"], "Reportes de seguimiento (RS)"),
+         _ev("Entidades", "REP_ENT", "Panel del formulario de seguimiento 2023–2025.",
+             _hoja(FIE, "Panel por indicador"), "Formulario de seguimiento")],
+        "Indicio",
+        detalle=f"{len(cs['todos'])} de {cs['n_sec']} sectores u organismos tuvieron todos sus indicadores de servicio "
+                f"con nivel de avance en 2025; {cs['n_sin_ind']} sectores u organismos con servicios a cargo no tuvieron "
+                f"indicador aprobado.")
+
     # I3
-    add("I3-H1", "I3", "Recursos de la conducción por órgano",
-        f"El devengado de la meta de la DGIGND bajó de {monto(dev[2022]['DGIGND'])} en 2022 a "
-        f"{monto(dev[2023]['DGIGND'])} en 2023, año en que aparecen metas propias de la DPIGND y de la DPPDM, "
-        f"órganos del ROF 2023. Sumadas las tres metas, la conducción devengó {monto(cs[2022])} en 2022 y "
-        f"{monto(cs[2023])} en 2023 (una reducción de {pct(-C['cond_var_22_23'])}), {monto(cs[2024])} en 2024 y "
-        f"{monto(cs[2025])} en 2025. Según la OGPPM, el presupuesto se asigna por meta a cada órgano y la meta de la "
-        f"dirección general financia también otros compromisos, como la evaluación de la LIO y los mecanismos, por lo "
-        f"que la parte destinada a la conducción de la Política solo puede estimarse.",
+    dd, de = C["dpignd_dev"], C["dpignd_ejec"]
+    add("I3-H1", "I3", "Recursos de la conducción",
+        f"Desde 2023, con el ROF de ese año, la conducción de la Política recayó en la DPIGND, que tiene meta "
+        f"presupuestal propia: devengó {millones_soles(dd[2023])} en 2023, {millones_soles(dd[2024])} en 2024 y {millones_soles(dd[2025])} en "
+        f"2025, entre {pct(min(de.values()))} y {pct(max(de.values()))} de su PIM. Hasta 2022 la DPIGND no tenía "
+        f"meta propia y la conducción se financió con la meta de la DGIGND, que devengó {monto(dev[2022]['DGIGND'])} "
+        f"en 2022. Según la OGPPM, esa meta financiaba también otros compromisos, como la evaluación de la LIO y los "
+        f"mecanismos, por lo que el gasto de la conducción en esos años no puede separarse; la DGIGND precisa que "
+        f"ella y la DPPDM destinan la mayor parte de su presupuesto a otras actividades (revisión del 25-11-2026).",
         [_ev("Cuantitativa", "REV_IND", "Devengado y PIM por meta de los órganos conductores.",
              C.origen["cond_dev"], "Datos abiertos del MEF"),
          _ev("Documental", "REV_IND", "Actividades operativas de la conducción en el POI 2019–2025.",
@@ -1649,9 +1647,9 @@ def hallazgos(C):
         "Con respaldo parcial", VALIDADO,
         "El POI no indica la actividad presupuestal de cada actividad operativa; el traslado entre órganos se "
         "infiere de los datos abiertos del MEF.",
-        detalle=f"Sumadas las metas de la DGIGND, la DPIGND y la DPPDM, el devengado de la conducción pasó de "
-                f"{monto(cs[2022])} en 2022 a {monto(cs[2024])} en 2024 y a {monto(cs[2025])} en 2025; la parte "
-                f"destinada a la Política solo puede estimarse.")
+        detalle=f"La DPIGND, a cargo de la conducción desde 2023, devengó entre {millones_soles(min(dd.values()))} y "
+                f"{millones_soles(max(dd.values()))} por año en 2023–2025; hasta 2022, el gasto de la conducción no puede "
+                f"separarse de los demás compromisos de la meta de la DGIGND.")
     add("I3-H2", "I3", "Ejecución y actividad presupuestal vinculada",
         f"La ejecución de la meta de la DGIGND fue alta en todo el periodo (entre "
         f"{pct(min(C['dgignd_ejec'].values()))} y {pct(max(C['dgignd_ejec'].values()))} del PIM). La actividad "
@@ -1698,11 +1696,12 @@ def hallazgos(C):
         "reglamento) pero con representación mayoritaria de alternos y asistencia variable en 2025 (12, 9 y 19 de sus "
         "21 integrantes: 57,1 %, 42,9 % y 90,5 %, según el informe LIO 2025). De las 12 medidas urgentes a su cargo, 4 cumplieron la meta hasta septiembre de 2025, 6 estaban en "
         "proceso y 2 con limitaciones. La DGIGND confirma la regularidad formal (dos sesiones en 2021, año de su "
-        "instalación, y tres por año hasta 2025) y la baja asistencia de los titulares: hubo sesiones sin quórum, que es "
-        "la mitad más uno de titulares o alternos, y con representantes de los representantes, sin capacidad de "
-        "decisión, según la DGIGND. Aun así, la CONAIG facilitó que algunas decisiones se tradujeran en protocolos "
+        "instalación, y tres por año hasta 2025) y la baja asistencia de los titulares, con representantes de los "
+        "representantes, sin capacidad de decisión. En la entrevista, la DGIGND mencionó sesiones sin quórum; en su "
+        "revisión del informe (25-11-2026) precisó que todas las sesiones tuvieron quórum, porque se instalaron en "
+        "segunda citación, con un mínimo de siete representantes titulares o alternos. Aun así, la CONAIG facilitó que algunas decisiones se tradujeran en protocolos "
         "aprobados, como el de SERVIR. Fuera del periodo evaluado, la OGAJ considera que la CONAIG agotó su objeto el "
-        "25 de diciembre de 2025, con la pérdida de vigencia del D.S. N.° 018-2021-MIMP (MIMP, 2026e), y la DGIGND "
+        "25 de diciembre de 2025, con la pérdida de vigencia del Decreto Supremo N.° 018-2021-MIMP (MIMP, 2026e), y la DGIGND "
         "informa que la PCM ya la registró como comisión extinguida en su reporte del tercer trimestre de 2026 "
         "(MIMP, 2026g, numeral 2.12); su tercera sesión de 2025 (29 de diciembre) y la de 2026 son posteriores a esa "
         "fecha.",
@@ -1715,11 +1714,12 @@ def hallazgos(C):
         + ges(C, "Sesiones, quórum y efecto de la CONAIG.", "ENTREV-DGIGND-007", "ENTREV-DGIGND-008", "ENTREV-DGIGND-009",
               "ENTREV-DGIGND-010", "ENTREV-DGIGND-011", "ENTREV-DGIGND-017")
         + [_ev("Documental", "REV_DOC", "Agotamiento del objeto de la CONAIG (numerales 2.6.2 y 2.8.3).", "docs/fuentes/pnig/07_transicion_ley_32535/2026_mimp-ogaj_informe-d000926-2026_vigencia-normas-ley-28983.pdf", "Informe de la OGAJ"),
-           _ev("Documental", "REV_DOC", "Derogación tácita del D.S. N.° 018-2021-MIMP y registro de la CONAIG como "
+           _ev("Documental", "REV_DOC", "Derogación tácita del Decreto Supremo N.° 018-2021-MIMP y registro de la CONAIG como "
                "extinguida por la PCM (numeral 2.12).", "docs/fuentes/pnig/07_transicion_ley_32535/2026_mimp-dgignd_informe-d000041-2026_sustento-vigencia-normas-ley-28983.pdf", "Informes técnicos de la DGIGND")],
         "Con respaldo parcial",
         detalle="La CONAIG sesionó con la regularidad mínima de su reglamento (tres sesiones por año), pero con "
-                "representación mayoritaria de alternos, asistencia variable y sesiones sin quórum; de sus 12 medidas "
+                "representación mayoritaria de alternos, asistencia variable y sesiones instaladas en segunda citación; de "
+                "sus 12 medidas "
                 "urgentes, 4 cumplieron la meta hasta septiembre de 2025.",
         nota="Las evidencias documentales provienen de los informes LIO 2024 y 2025 y de la ayuda memoria de la "
              "CONAIG, que confirma el número de sesiones por año; las actas de la CONAIG no se revisaron. La DGIGND "
@@ -1777,16 +1777,15 @@ def hallazgos(C):
         f"evaluación de implementación 2020, {n_ev['MIMP 2021']} de la evaluación "
         f"de 2021, {n_ev['MIMP 2023']} de la de 2023 y {n_ev['CEPLAN']} del informe técnico del CEPLAN), al corte "
         f"{est.get('Implementada', 0)} están implementadas, {est.get('Parcialmente implementada', 0)} parcialmente, "
-        f"{est.get('No implementada', 0)} no implementadas y {est.get('Sin evidencia', 0)} sin evidencia; "
-        f"{est.get('Sin objeto por la transición', 0)} quedó sin objeto por la Ley N.° 32535. Avanzaron las de "
+        f"{est.get('No implementada', 0)} no implementadas y {est.get('Sin evidencia', 0)} sin evidencia. "
+        f"Avanzaron las de "
         f"implementación, que dependían de las entidades responsables "
         f"({impl.get('Implementada', 0) + impl.get('Parcialmente implementada', 0)} de {impl.sum()} implementadas o "
         f"parcialmente implementadas), y no las de diseño ({dis.get('No implementada', 0)} de {dis.sum()} no "
         f"implementadas): después del informe del CEPLAN solo se aprobó el protocolo del servicio "
         f"{lista_es(prot_post)}, los servicios {lista_es(sin_prot)} siguieron sin protocolo aprobado (había propuestas "
         f"para el 1.1.4 y el 1.2.4) y no se modificaron los "
-        f"indicadores de los demás servicios del OP1, porque el MIMP optó por hacerlo mediante la actualización de la "
-        f"Política. De las {len(r20)} recomendaciones de la evaluación 2020, {e20.get('Implementada', 0)} se "
+        f"indicadores de los demás servicios del OP1. De las {len(r20)} recomendaciones de la evaluación 2020, {e20.get('Implementada', 0)} se "
         f"implementaron (la ENUT 2024 y la herramienta de autodiagnóstico de la DTEG), "
         f"{e20.get('Parcialmente implementada', 0)} en parte y {e20.get('Sin evidencia', 0)} no tienen evidencia; el "
         f"servicio 4.3.2 siguió sin protocolo y el lineamiento 3.2 sin servicio. "
@@ -1794,8 +1793,7 @@ def hallazgos(C):
         f"conformó el equipo de trabajo, pero no consta el plan de trabajo ni la revisión de evidencia del modelo "
         f"conceptual; la matriz de compromisos se elaboró una sola vez, en 2023. En las entrevistas, la única medida "
         f"que el nivel conductor refiere ante las recomendaciones de la evaluación de 2023 y del CEPLAN son las "
-        f"coordinaciones para actualizar la PNIG, que no llegó a concretarse; las acciones de 2026 responden ya a la Ley "
-        f"N.° 32535. La OMEP emitió informes de mejora del diseño de la Política que no tuvieron respuesta de la oficina "
+        f"coordinaciones para actualizar la PNIG, que no llegó a concretarse. La OMEP emitió informes de mejora del diseño de la Política que no tuvieron respuesta de la oficina "
         f"de planeamiento.",
         [_ev("Documental", "REV_DOC", "Recomendaciones de las evaluaciones de 2020, 2021 y 2023 y del informe técnico "
              "del CEPLAN, con su estado y su medio de verificación.", C.origen["rec"],
@@ -1821,7 +1819,7 @@ def hallazgos(C):
         nota="La pregunta sobre las medidas ante las recomendaciones se formuló solo en parte, a la OGMEPGD; su "
              "contenido se dedujo de las respuestas (Anexo 8).")
     add("I4-H1", "I4", "Rectoría y conducción según el nivel conductor",
-        "La lectura de la rectoría difiere entre los órganos del nivel conductor, según su función. La DGIGND destaca "
+        "La lectura de la conducción difiere entre los órganos del nivel conductor, según su función. La DGIGND destaca "
         "como fortaleza la asistencia técnica para elaborar los protocolos y aclara que la conducción operativa de la "
         "Política correspondía a la Dirección General, mientras que la DPIGND tenía a su cargo la formulación, el diseño "
         "y la asistencia técnica. La OGMEPGD valora como fluida la coordinación con la dirección conductora, con la que "
@@ -1832,19 +1830,17 @@ def hallazgos(C):
             "ENTREV-OGMEPGD-008", "ENTREV-OGMEPGD-010", "ENTREV-OGPPM-007", "ENTREV-OGPPM-008", "ENTREV-OGPPM-020"),
         "Con respaldo parcial", nota="Hallazgo surgido de las entrevistas al nivel conductor. Las lecturas difieren por la "
         "función de cada órgano: conducción técnica, seguimiento y planeamiento.",
-        detalle="La lectura de la rectoría difiere según la función de cada órgano: la DGIGND destaca la asistencia "
-                "técnica para los protocolos, la OGMEPGD valora la coordinación como fluida y la OGPPM ve la rectoría "
+        detalle="La lectura de la conducción difiere según la función de cada órgano: la DGIGND destaca la "
+                "asistencia técnica para los protocolos, la OGMEPGD valora la coordinación como fluida y la OGPPM ve "
+                "la conducción "
                 "«bastante débil».")
 
     # I5
     add("I5-H1", "I5", "Capacidades institucionales y rotación",
-        "La rotación de personal es la brecha de capacidad más persistente: en 2021, solo el 30 % de los integrantes "
-        "de los mecanismos regionales para la igualdad de género tenía formación en género; en 2023 y 2025 la DTEG "
-        "atribuyó a la rotación sus dificultades para cumplir la meta de transversalización, y en 2025 la cobertura "
+        "La rotación de personal es la brecha de capacidad más persistente: en 2023 y 2025 la DTEG atribuyó a la rotación sus dificultades para cumplir la meta de transversalización, y en 2025 la cobertura "
         "de su asistencia técnica nacional se redujo de 21 a 10 entidades. La DGIGND coincide: los cambios "
         "permanentes de personal en las entidades frenaron la elaboración de los protocolos.",
-        [_ev("Entidades", "REP_ENT", "Mecanismos regionales.", seg(C, "LIO-2021-5.5.1-03"), "Informes LIO"),
-         _ev("Entidades", "REP_ENT", "Transversalización 2023.", seg(C, "LIO-2023-5.3.1-03"), "Informes LIO"),
+        [_ev("Entidades", "REP_ENT", "Transversalización 2023.", seg(C, "LIO-2023-5.3.1-03"), "Informes LIO"),
          _ev("Entidades", "REP_ENT", "Transversalización 2025.", seg(C, "LIO-2025-5.3.1-04"), "Informes LIO"),
          _ev("Entidades", "REP_ENT", "Cobertura de la asistencia técnica 2025.", seg(C, "LIO-2025-5.1.1-01"),
              "Informes LIO"),
@@ -1852,42 +1848,10 @@ def hallazgos(C):
              "Informes de gobernanza de la CONAIG")]
         + ges(C, "Cambios de personal en las entidades.", "ENTREV-DGIGND-015", "ENTREV-DGIGND-016"),
         "Sólido",
-        detalle="La rotación de personal es la brecha de capacidad más persistente: en 2021 solo el 30 % de los "
-                "integrantes de los mecanismos regionales tenía formación en género y en 2025 la asistencia técnica "
+        detalle="La rotación de personal es la brecha de capacidad más persistente: en 2025 la asistencia técnica "
                 "nacional de la DTEG bajó de 21 a 10 entidades.")
-    add("I5-H2", "I5", "Riesgos ante la transición",
-        "La transición normativa ya afecta la continuidad: un protocolo de servicio quedó a la espera de las acciones "
-        "derivadas de la Ley N.° 32535 y la DTEG reportó la incertidumbre del proyecto de nueva ley como su principal "
-        "dificultad en 2025. Las entrevistas confirman que la transición ya condiciona la gestión: la nueva ley y "
-        "normas sectoriales frenaron protocolos casi consensuados en el Minedu (DGIGND), las acciones de 2026 hacia la "
-        "actualización responden a la Ley N.° 32535 (OGMEPGD) y la OGPPM sostuvo unas cuatro reuniones con el CEPLAN "
-        "para acelerar la formulación ante el plazo legal del 31 de diciembre. La DGIGND y la OGAJ coinciden en que la "
-        "pérdida de vigencia de la PNIG no deja un vacío: las obligaciones de incorporar el enfoque, prestar los "
-        "servicios y reportar su cumplimiento nacen de la Ley N.° 32535 (artículos 5, 6.2, 8, 11 y 12) y, en "
-        "violencia, de la Ley N.° 30364, y los protocolos conservan su vigencia. En cambio, con la PNIG perdieron "
-        "vigencia los decretos que crearon los mecanismos para la igualdad, los lineamientos de transversalización, "
-        "la capacitación obligatoria y el Oficial para la Igualdad, por lo que esos mecanismos y Oficiales quedan sin "
-        "mandato reglamentario (MIMP, 2026g, 2026i; MIMP, 2026e). La adecuación de los instrumentos de cada entidad "
-        "vence el 25 de diciembre de 2026, y la derogación tácita de los decretos debe comunicarse al Ministerio de "
-        "Justicia y Derechos Humanos y al Congreso a más tardar el 31 de diciembre de 2026, conforme a la Ley N.° 31772 "
-        "(MIMP, 2026g, conclusión 3.12).",
-        [_ev("Entidades", "REP_ENT", "Protocolo del servicio 6.3.3.", seg(C, "LIO-2025-6.3.3-02"), "Informes LIO"),
-         _ev("Entidades", "REP_ENT", "Incertidumbre normativa.", seg(C, "LIO-2025-5.1.1-03"), "Informes LIO")]
-        + ges(C, "Efectos de la transición.", "ENTREV-DGIGND-015", "ENTREV-OGMEPGD-016", "ENTREV-OGPPM-022")
-        + [_ev("Documental", "REV_DOC", "Continuidad sin vacío normativo y plazo de adecuación (numerales 2.7.4 a "
-               "2.7.6, 2.8.2 y 2.8.3).", "docs/fuentes/pnig/07_transicion_ley_32535/2026_mimp-ogaj_informe-d000926-2026_vigencia-normas-ley-28983.pdf", "Informe de la OGAJ"),
-           _ev("Documental", "REV_DOC", "Pérdida de vigencia de los decretos de los mecanismos, los lineamientos, la "
-               "capacitación y el Oficial para la Igualdad; continuidad sin vacío y comunicación por la Ley N.° 31772 "
-               "(conclusiones 3.7 a 3.12).", "docs/fuentes/pnig/07_transicion_ley_32535/2026_mimp-dgignd_informe-d000041-2026_sustento-vigencia-normas-ley-28983.pdf", "Informes técnicos de la DGIGND"),
-           _ev("Documental", "REV_DOC", "Normas de transversalización sin vigencia (conclusiones del informe técnico).",
-               "docs/fuentes/pnig/07_transicion_ley_32535/2026_mimp-dteg_informe-tecnico-d000040-2026_sustento-vigencia-normas-ley-28983.pdf", "Informes técnicos de la DGIGND")],
-        "Sólido", nota="Las dos evidencias de las entidades provienen del informe LIO 2025.",
-        detalle="La transición normativa ya afecta la continuidad: un protocolo quedó a la espera de las acciones "
-                "derivadas de la Ley N.° 32535, normas sectoriales frenaron protocolos del Minedu y la formulación de la "
-                "nueva política corre contra el plazo legal; con la PNIG perdieron vigencia los mecanismos para la "
-                "igualdad y el Oficial para la Igualdad, sin vacío normativo.")
     add("I5-H3", "I5", "Propuestas de ajuste de las entidades",
-        f"Las entidades plantearon ajustes que la nueva política debe resolver: "
+        f"Las entidades plantearon ajustes: "
         f"{C['fie_cod_total'].get('I5.AJSERV', 0)} segmentos proponen ajustar un servicio y "
         f"{C['fie_cod_total'].get('I5.AJIND', 0)} un indicador. COFOPRI pidió evaluar el retiro del servicio 4.2.2 y "
         f"el Programa Juntos señaló que su contribución al servicio 4.4.1 es indirecta.",
@@ -1924,49 +1888,47 @@ def _verificar(H):
 def valoraciones(C):
     """Valoración por pregunta (escala de la nota, Tabla 9). Plano: equipo evaluador, validada por el usuario."""
     return {
-        "D1": ("Parcial", "Las brechas del diagnóstico persisten al cierre (varias se redujeron y la del trabajo no "
-               "remunerado se amplió, en una comparación indicativa), por lo que el diagnóstico conserva vigencia empírica; pero, "
-               "según la OGAJ, su modelo del problema y su finalidad eran incompatibles con la Ley N.° 32535, y dos fuentes "
-               "del diagnóstico cambiaron: el empleo informal de la ENAHO se reconstruyó y la ENARES ya no permite "
+        "D1": ("Parcial", "Las brechas del diagnóstico no se cerraron al 2025 (varias se redujeron y la del trabajo no "
+               "remunerado se amplió, en una comparación indicativa), y dos fuentes del diagnóstico cambiaron: el empleo informal de la ENAHO se reconstruyó y la ENARES ya no permite "
                "recalcular el índice del OP6.", VALIDADA),
         "D2": ("Parcial", "La situación futura cubría las causas y los efectos del modelo, pero solo dos de sus siete "
                "enunciados se medían con el indicador del OP; de los evaluables, solo la meta de embarazo adolescente "
-               "se alcanzaría al 2030, y las metas anuales presentaron fallas de estimación.", VALIDADA),
+               f"se hubiera alcanzado al 2030; {C['ficha_meta_nc']} de {C['fichas_total']} fichas no fijaban meta anual "
+               f"hasta el fin del horizonte y, en 2025, {C['serv25_falla']} de {C['serv25_total']} indicadores de "
+               f"servicio mostraron una posible falla de planeación.", VALIDADA),
         "D3": ("Parcial", f"La cadena causal estuvo casi completa y la evidencia respalda la mayoría de los tipos de "
-               f"servicio, pero más de la mitad de los servicios no tuvo indicador aprobado y {C['rev_limitada']} tipos "
-               f"tienen evidencia limitada.", VALIDADA),
-        "D4": ("Parcial", "Alineamiento alto en el periodo y con los compromisos internacionales, que se debilita con "
-               "los instrumentos de la transición; duplicidades con otras políticas. La correspondencia con la Ley N.° 32535 "
-               "es la del contenido de los objetivos y servicios; según la OGAJ, el objeto de la Política era "
-               "incompatible con la ley.", VALIDADA),
-        "D5": ("Insuficiente", f"Las fichas incumplieron atributos críticos del estándar (línea de base y "
-               f"desagregación), {C['serv_sin_ind_vig']} servicios no tuvieron indicador aprobado y las "
+               f"servicio, pero más de la mitad de los servicios no tuvo indicador aprobado y {C['rev_escasa']} tipos "
+               f"tienen evidencia escasa.", VALIDADA),
+        "D4": ("Parcial", "Alineamiento alto en el periodo y con los compromisos internacionales; duplicidades con "
+               "otras políticas.", VALIDADA),
+        "D5": ("Insuficiente", f"Las fichas incumplieron el atributo crítico de línea de base y no preveían "
+               f"desagregación, que el formato de ficha no exigía y que, según la DGIGND, el MIMP tampoco incorporó en "
+               f"su seguimiento; {C['serv_sin_ind_vig']} servicios no tuvieron indicador aprobado y las "
                f"modificaciones no siguieron el procedimiento formal.", VALIDADA),
         "D6": ("Parcial", "Cuatro de los siete enfoques se operacionalizaron, solo el de género con amplitud; el de "
                "derechos humanos se mencionó y los de territorialidad y gestión por resultados estuvieron ausentes. Ningún "
                "indicador preveía desagregaciones para seguirlos.", VALIDADA),
-        "D7": ("Parcial", "El nuevo marco diverge del de la PNIG en el plano conceptual y, según la OGAJ, esa "
-               "divergencia alcanza al objeto de la Política, que perdió vigencia el 25 de diciembre de 2025; la "
-               "estructura y la mayoría de los servicios pueden continuar con sustento directo en la Ley N.° 32535, como "
-               "confirma la matriz de incompatibilidades de la DPIGND, pero la operacionalización del nuevo enfoque "
-               "depende de lineamientos aún en elaboración.", VALIDADA),
         "I1": ("Parcial", f"La mayoría de los servicios se implementó parcialmente, con menos de la mitad de "
                f"protocolos aprobados; {C['serv_noimpl']} {pl(C['serv_noimpl'], 'servicio no se implementó', 'servicios no se implementaron')}.", VALIDADA),
-        "I2": ("Parcial", f"Los indicadores con valor mostraron avances mixtos. {C['op_sinvalor_2025']} de "
+        "I2": ("Parcial", f"{C['op_mejora']} de los {C['op_ind']} indicadores de OP mejoraron frente a su línea de "
+               f"base; en 2025, de los que tuvieron valor oficial, {C['op_alto_2025']} quedaron en nivel alto, "
+               f"{C['op_medio_2025']} en medio y {C['op_bajo_2025']} en bajo. {C['op_sinvalor_2025']} de "
                f"{C['op_ind']} no tuvieron valor oficial 2025; con las estimaciones y los recálculos de esta evaluación para "
-               f"{len(C['op_est25'])} de ellos, {queda_sin_valor(C)}.",
+               f"{len(C['op_est25'])} de ellos, {queda_sin_valor(C)}. Por sector, el cumplimiento de los indicadores "
+               f"de servicio fue desigual: {len(cumplimiento_sector(C)['todos'])} de los "
+               f"{cumplimiento_sector(C)['n_sec']} sectores u organismos con indicadores tuvieron todos con nivel de "
+               f"avance en 2025, y {cumplimiento_sector(C)['n_sin_ind']} sectores u organismos con servicios a cargo no "
+               f"tuvieron ningún indicador aprobado.",
                VALIDADA),
-        "I3": ("Parcial", "La ejecución fue alta, pero según la DGIGND la conducción no contó con los recursos "
-               "necesarios, y su gasto no puede separarse de los demás compromisos de la meta de la dirección "
-               "general.", VALIDADA),
-        "I4": ("Parcial", "La CONAIG funcionó con regularidad formal, pero con baja asistencia de los titulares y, "
-               "según la DGIGND, sesiones sin quórum; para la DGIGND fue el único mecanismo de articulación efectivo, "
-               "el PEMIG no cumplió ese papel y la articulación territorial fue declarativa. Las lecturas de la rectoría "
+        "I3": ("Parcial", "La DPIGND ejecutó casi todo su presupuesto desde 2023, pero según la DGIGND la conducción "
+               "no contó con los recursos necesarios; hasta 2022, su gasto no puede separarse de los demás "
+               "compromisos de la meta de la DGIGND.", VALIDADA),
+        "I4": ("Parcial", "La CONAIG funcionó con regularidad formal, pero en la mayoría de sus sesiones participaron "
+               "los representantes alternos y no los titulares; para la DGIGND fue el único mecanismo de articulación efectivo, "
+               "el PEMIG no cumplió ese papel y la articulación territorial fue declarativa. Las lecturas de la conducción "
                "difieren entre órganos y las recomendaciones de diseño de las evaluaciones anteriores no se "
                "concretaron. Según la OGAJ, la CONAIG agotó su objeto el 25 de diciembre de 2025, y la PCM ya la registró "
                "como extinguida.", VALIDADA),
         "I5": ("Parcial", "Las capacidades se ven afectadas por la rotación de personal y por una conducción con "
-               "pocos recursos, y la transición ya frenó protocolos y condiciona la formulación de la nueva política. "
-               "Según la DGIGND y la OGAJ no hay vacío normativo, pero los mecanismos para la igualdad y los Oficiales "
-               "para la Igualdad de las entidades quedan sin mandato.", VALIDADA),
+               "pocos recursos.", VALIDADA),
     }
