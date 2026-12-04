@@ -47,8 +47,8 @@ Resumen ejecutivo1
 5.3 Cumplimiento de los indicadores por sector81
 5.4 Otros resultados85
 5.5 Perspectivas para la situación futura deseada (D2)85
-5.5 Factores que influyeron en los resultados90
-5.6 Elementos críticos al cierre90
+5.6 Factores que influyeron en los resultados90
+5.7 Elementos críticos al cierre90
 6. Conclusiones92
 Cumplimiento de los indicadores por sector93
 Juicio sobre el desempeño de la Política94
@@ -1058,9 +1058,9 @@ Las mujeres electas para un gobierno regional son excepcionales en los tres peri
 Con el reporte oficial, la situación futura deseada no pudo valorarse para la mayoría de los OP con datos de 2025: 7 de 13 indicadores de OP no tuvieron valor 2025 y 1 no permitió calcular el avance. Con las estimaciones y los recálculos de esta evaluación (I2-H3), 6 de esos indicadores se comparan con su meta 2025 y queda 1 indicador sin valor 2025, del OP6. Con los datos de 2024, 5 indicadores quedaron en nivel alto, 4 en medio, 2 en bajo y 2 sin valor. Las metas de la ficha llegaban a 2025; la trayectoria hasta el horizonte de 2030 no se proyectó en las fichas oficiales, aunque esta evaluación presenta escenarios referenciales (numeral 5.5).
 Las metas al fin del horizonte tuvieron problemas de estimación: de 62 fichas, 5 no fijaban meta anual hasta el fin del horizonte y 27 no tenían línea de base con año y valor; en 2025, 9 de 49 indicadores de servicio mostraron una posible falla de planeación (avance de 150 % o más, o menor de 15 %). Las entidades atribuyeron las desviaciones a metas mal estimadas (24 segmentos codificados).
 Respuesta a la pregunta D2. Valoración: parcial. La situación futura cubría las causas y los efectos del modelo, pero solo dos de sus siete enunciados se medían con el indicador del OP; de los evaluables, solo la meta de embarazo adolescente se hubiera alcanzado al 2030; 5 de 62 fichas no fijaban meta anual hasta el fin del horizonte y, en 2025, 9 de 49 indicadores de servicio mostraron una posible falla de planeación. Confianza de los hallazgos que la sostienen: D2-H2, indicio, D2-H3, sólido y D2-H1, sólido.
-5.5 Factores que influyeron en los resultados
+5.6 Factores que influyeron en los resultados
 Los factores que las entidades asociaron a los resultados se tratan con los de implementación en el numeral 4.5. En la medición, el principal factor es la disponibilidad de las fuentes: varias encuestas nacionales no se publicaron o no se aplicaron en los años previstos, y algunas entidades calcularon sus indicadores con fuentes distintas de las que fija la ficha (hallazgo D5-H3).
-5.6 Elementos críticos al cierre
+5.7 Elementos críticos al cierre
 La tabla siguiente reúne los elementos de la Política que cerraron el periodo con alerta: indicadores de OP sin valor 2025, no interpretables o en nivel bajo; servicios no implementados, y lineamientos sin servicio.
 Tabla 25. Objetivos prioritarios y servicios con alerta crítica
 Elemento | Alerta al cierre | Análisis

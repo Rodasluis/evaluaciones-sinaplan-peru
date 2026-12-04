@@ -2211,12 +2211,12 @@ def seccion_5(d, C, H, V, P, F, FI, est25, sfd, anios):
         hallazgo(d, H, i)
     cierra(d, "D2", H, V)
 
-    d.h2("5.5 Factores que influyeron en los resultados")
+    d.h2("5.6 Factores que influyeron en los resultados")
     d.p("Los factores que las entidades asociaron a los resultados se tratan con los de implementación en el numeral 4.5. "
         "En la medición, el principal factor es la disponibilidad de las fuentes: varias encuestas nacionales no se "
         "publicaron o no se aplicaron en los años previstos, y algunas entidades calcularon sus indicadores con "
         "fuentes distintas de las que fija la ficha (hallazgo D5-H3).")
-    d.h2("5.6 Elementos críticos al cierre")
+    d.h2("5.7 Elementos críticos al cierre")
     criticos = []
     for _, r in C["op_tabla"].iterrows():
         s25 = str(r["Semáforo 2025"])

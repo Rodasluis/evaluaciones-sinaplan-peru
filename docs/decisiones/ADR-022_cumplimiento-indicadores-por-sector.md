@@ -63,3 +63,23 @@ pero no su desagregación por sector.
   - copia con control de cambios en capas, con 2835 revisiones, 84 comentarios y 0 pares con problema; reemplaza la
     del 2026-12-02 que registra ADR-021;
   - matriz de levantamiento con las páginas al día.
+
+## Adenda (2026-12-04, tarde): numeral repetido y versión final de la carpeta administrativa
+- **Corrección:** al renumerar el capítulo 5 quedaron dos numerales 5.5. «Factores que influyeron en los resultados»
+  pasa a 5.6 y «Elementos críticos al cierre» a 5.7 (`informe_cierre.py`). Se regeneraron el informe (216 páginas) y
+  el anexo técnico. También se rehicieron la copia con control de cambios para la DGIGND (en capas, 0 pares con
+  problema) y la matriz de levantamiento.
+- **Versión final de la carpeta administrativa** («Informe de evaluacion PNIG vf.docx»):
+  - el 2026-12-03 se guardó en la carpeta administrativa una versión con ediciones de fondo sobre la del 2026-12-02;
+    entre ellas, la D1 como eficacia, cinco enfoques con base normativa, los resultados frente a la meta 2025, el
+    apartado «Resultados al término del periodo» y 17 recomendaciones;
+  - **decisión del usuario:** agregarle este análisis sin tocar esas ediciones. Entraron el numeral 5.3 con sus tablas,
+    su figura y el I2-H5, el apartado de conclusión (después de «Resultados al término del periodo»), la fila de la I2
+    en la tabla de conclusiones, los 39 hallazgos, la oración del resumen, el Anexo 2 y los nombres de Warmi Ñan. Los
+    rótulos llevan campos SEQ y los renumeró Word;
+  - resultado: 217 páginas, con 31 tablas y 58 figuras. Hay una copia con control de cambios a nombre del usuario, y
+    la versión final pasó a ser el Word de «Para enviar».
+- **Divergencia:** el informe del repositorio y la versión pública no tienen las ediciones de la versión final. Por
+  decisión del usuario, llevarlas al código queda para otra ronda.
+- **Observación pendiente:** la figura 11 de la versión final (valoración y confianza) rotula la D1 como pertinencia y
+  la D5 como calidad técnica, aunque el texto de esa versión las cambió a eficacia y coherencia.
